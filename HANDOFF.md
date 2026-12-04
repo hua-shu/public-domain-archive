@@ -335,3 +335,10 @@ Read this first when picking the project back up. **The latest status is in "Ses
 - **After new painting imports:** run `analyze.py` (it skips done ids), then `apply.py write`.
 - **Asset version:** `web/index.html` loads `styles.css`, `config.js`, `zip.js` and `app.js` with `?v=N` (now 22). Raise it whenever these files change, or browsers keep the old script; this happened once with the Color group.
 - **Color chips are swatch-only:** each chip shows just a round swatch; the color name sits in a visually hidden `.color-name` span (read by screen readers, shown as plain text if the stylesheet fails to load) and in the `title` tooltip. The selected chip gets an accent ring.
+
+## Hosting: GitHub Pages (2026-12-04) — supersedes the Netlify notes above
+- **Repo:** https://github.com/hua-shu/public-domain-archive (public, branch `main`). Commits use author hua-shu with the GitHub noreply email (set in this repo's local git config only). `.gitignore` keeps out `.env`, `*.jsonl`, all `.jpg/.png` review images, `importer/.cache/` and the Wikidata cache.
+- **Live site:** https://hua-shu.github.io/public-domain-archive/ — `.github/workflows/pages.yml` publishes `web/` on every push to `main` (about a minute). Checked live: v=23 assets, Blue filter → 968 works, thumbnails load from museum IIIF servers.
+- **Why not Netlify:** the free plan is now a hard credit cap (sites pause when used up) and Image CDN traffic counts against it; on Pages the images never touch the host. The user chose GitHub Pages.
+- `USE_IMAGE_CDN` in `web/app.js` is now true only on `*.netlify.app`, so Pages and localhost load thumbnails directly. `netlify.toml` is kept in case Netlify is used later.
+- `gh` is signed in as hua-shu with the `workflow` scope (needed to push workflow files). The old Typogram login in gh is still invalid.
