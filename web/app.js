@@ -255,7 +255,8 @@
   // tile size, converts to WebP/AVIF and caches them at the edge, so a slow museum
   // server (Internet Archive renders each page on request) is only hit once.
   // Locally there is no CDN, so the museum URL is used as is.
-  const USE_IMAGE_CDN = !/^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)?$/.test(location.hostname);
+  // Netlify's image CDN exists only on Netlify; elsewhere (GitHub Pages, localhost) load thumbnails directly.
+  const USE_IMAGE_CDN = /\.netlify\.app$/.test(location.hostname);
   function thumbSrc(url) {
     if (!USE_IMAGE_CDN || !url) return url;
     return `/.netlify/images?url=${encodeURIComponent(url)}&w=400&q=72`;
