@@ -729,7 +729,22 @@ TYPE_BOOKS = [  # (Internet Archive identifier, short title, publisher)
     ("specimenpagesofp00plimrich", "Specimen Pages of Printing Types", "Plimpton Press"),
     ("OldFacesOfRomanAnd", "Old Faces of Roman and Medieval Types", "De Vinne Press"),
     ("newspecimenpages00hunt", "New Specimen Pages of Printing Types", "Hunter, Rose & Co., Toronto"),
+    # European books added 2026-12-04. German books of 1920-21 are pre-1931, so public domain in the US.
+    ("b30530398", "Proef van Letteren", "Joh. Enschedé en Zonen, Haarlem"),
+    ("ldpd_13600570_000", "Épreuves des caractères de la fonderie", "Orell, Gessner, Füssli & Co., Zürich"),
+    ("ldpd_15523561_000", "Schriftproben der Didotschen und gewöhnlichen Lettern", "Unger, Berlin"),
+    ("21499", "Recueil des divers caractères, signes, fleurons, vignettes", "Fonderie Typographique Royale, Brussels"),
+    ("lelivrettypograp00fond", "Le livret typographique", "Fonderie Deberny & Cie, Paris"),
+    ("SpecimenOfPrintingTypes", "Specimen of Printing Types", "Henry Caslon, London"),
+    ("b2874231x", "Specimen of Printing Types", "Vincent Figgins, London"),
+    ("SpecimenOfPlainOrnamentalTypes", "Specimen of Plain & Ornamental Types", "V. & J. Figgins, London"),
+    ("McGillLibrary-108933-462", "Gesamt-Probe der Schriftgiesserei", "Julius Klinkhardt, Leipzig"),
+    ("McGillLibrary-119216-1497", "Schneidler Werk-Latein und Auszeichnungsschriften", "J. G. Schelter & Giesecke, Leipzig"),
+    ("neues-schmuck-material-bruder-butter", "Neues Schmuck-Material", "Schriftguss Bruder Butter, Dresden"),
 ]
+EUROPEAN_IA_BOOKS = ("b30530398", "ldpd_13600570_000", "ldpd_15523561_000", "21499", "lelivrettypograp00fond",
+                     "SpecimenOfPrintingTypes", "b2874231x", "SpecimenOfPlainOrnamentalTypes",
+                     "McGillLibrary-108933-462", "McGillLibrary-119216-1497", "neues-schmuck-material-bruder-butter")
 # Which collection each book belongs to (shown as a filter); anything not
 # listed is "atf".
 TYPE_COLLECTIONS = {"atf": "American Type Founders", "wood": "Wood type", "foundries": "Other American foundries",
@@ -748,6 +763,7 @@ BOOK_COLLECTION = {
     **{i: "linotype" for i in ("linotypefaces00mergrich", "OneLineSpecimensLinotypeFaces")},
     **{i: "printers" for i in ("cu31924031473725", "specimenpagesofp00plimrich", "OldFacesOfRomanAnd",
                                "newspecimenpages00hunt")},
+    **{i: "european" for i in EUROPEAN_IA_BOOKS},
 }
 # Type specimen books scanned by the Library of Congress (found by searching
 # loc.gov/books, Dec 2026). Books already imported from the Internet Archive are
