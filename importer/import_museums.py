@@ -1,0 +1,1454 @@
+#!/usr/bin/env python3
+"""
+Import public domain images into Supabase `public.items` from:
+  nga       National Gallery of Art (CC0, IIIF, CSV dumps on GitHub)
+  cma       Cleveland Museum of Art (CC0, open access API)
+  wellcome  Wellcome Collection (Public Domain Mark / CC0, IIIF)
+  rijks     Rijksmuseum (Public Domain Mark, IIIF; copyrighted images skipped)
+  loc       Library of Congress (curated "no known restrictions" collections)
+  typography  Type specimen books on the Internet Archive (source code "ia"),
+              one item per page, with OCR text for search
+
+Only image URLs are stored; no images are downloaded.
+
+Usage:
+  python importer/import_museums.py                       # 2,000 per museum (IMPORT_LIMIT)
+  python importer/import_museums.py --limit 15000
+  python importer/import_museums.py --sources nga --limit 500
+  python importer/import_museums.py --sources wellcome,rijks,loc --limit 15000
+  python importer/import_museums.py --refresh            # re-download NGA CSVs
+  python importer/import_museums.py --dry-run out.jsonl   # no Supabase needed
+
+Env (.env in the project root):
+  SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, IMPORT_LIMIT (optional)
+
+Standard library only.
+"""
+from __future__ import annotations
+
+import argparse
+from http.client import HTTPException
+import csv
+import hashlib
+import html
+import json
+import os
+import re
+from concurrent.futures import ThreadPoolExecutor
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Iterator
+
+USER_AGENT = "pd-archive-importer/1.0 (public domain image search)"
+ROOT = Path(__file__).resolve().parent.parent
+
+# --------------------------------------------------------------------------- utils
+
+
+def load_env(path: Path) -> None:
+    """Minimal .env loader (KEY=VALUE lines); does not override real env vars."""
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def http(method: str, url: str, body=None, headers=None, retries: int = 5):
+    data = json.dumps(body).encode() if body is not None else None
+    hdrs = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    if data is not None:
+        hdrs["Content-Type"] = "application/json"
+    hdrs.update(headers or {})
+    for attempt in range(retries):
+        req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                raw = resp.read()
+                return json.loads(raw) if raw else None
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")[:500]
+            if (e.code == 429 or e.code >= 500) and attempt < retries - 1:
+                wait = 2 ** attempt * 2
+                print(f"  HTTP {e.code}, retrying in {wait}s…", file=sys.stderr)
+                time.sleep(wait)
+                continue
+            raise RuntimeError(f"{method} {url} -> HTTP {e.code}: {detail}") from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError, HTTPException, json.JSONDecodeError) as e:
+            if attempt < retries - 1:
+                time.sleep(2 ** attempt * 2)
+                continue
+            raise RuntimeError(f"{method} {url} failed: {e}") from None
+
+
+def clean(s) -> str | None:
+    if s is None:
+        return None
+    s = " ".join(str(s).split())
+    return s or None
+
+
+# Ordered: first match wins. Each keyword matches at the start of a word
+# (regex fragment after \b), so "print" matches "prints" but not "imprint".
+CATEGORY_RULES = [
+    ("poster", ["poster"]),
+    ("map", [r"maps?\b", "atlas", "cartograph"]),
+    ("photograph", ["photograph", "daguerreotype", "albumen", "gelatin silver", "photochrom", "glass negative"]),
+    ("painting", ["painting"]),
+    ("drawing", ["drawing", "watercolor", "pastel"]),
+    ("print", ["print", "etching", "engraving", "woodcut", "woodblock", "lithograph"]),
+    ("book", ["book", "manuscript", "illumination", "album", "folio", "volume"]),
+    ("textile", ["textile", "costume", "lace", "embroider", "tapestry", "garment", "velvet"]),
+    ("sculpture", ["sculpture", "relief", "statue", "figurine"]),
+    ("ceramics", ["ceramic", "porcelain", "earthenware", "stoneware", "pottery", "vessel"]),
+    ("glass", ["glass"]),
+    ("jewelry", ["jewelry", "jewellery"]),
+    ("metalwork", ["metal", "silver", "arms", "armor", "coin", "medal", "enamel"]),
+    ("furniture", ["furniture"]),
+]
+
+
+def normalize_category(*hints) -> str:
+    text = " ".join(h.lower() for h in hints if h)
+    for category, keywords in CATEGORY_RULES:
+        if any(re.search(r"\b" + k, text) for k in keywords):
+            return category
+    return "other"
+
+
+def first_year(*texts) -> int | None:
+    """First plausible year (3–4 digits) in free-text dates like 'c. 1765' or '1890-01-01'."""
+    for t in texts:
+        if t:
+            m = re.search(r"(?<!\d)(\d{3,4})(?!\d)", str(t))
+            if m:
+                return int(m.group(1))
+    return None
+
+
+def interleave(*generators: Iterator) -> Iterator:
+    """Round-robin over generators so a capped import samples every query evenly."""
+    active = list(generators)
+    while active:
+        for g in list(active):
+            try:
+                yield next(g)
+            except StopIteration:
+                active.remove(g)
+
+
+def iiif_sizes(base: str) -> tuple[str, str]:
+    base = base.rstrip("/")
+    return f"{base}/full/!400,400/0/default.jpg", f"{base}/full/!1200,1200/0/default.jpg"
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+# --------------------------------------------------------------------------- NGA
+# The National Gallery of Art has no search API; it publishes its collection as
+# CSV files on GitHub. We download two of them once (~175 MB, cached) and join
+# objects to their primary open-access (CC0) image.
+
+NGA_DATA = "https://raw.githubusercontent.com/NationalGalleryOfArt/opendata/main/data"
+NGA_CACHE = ROOT / "importer" / ".cache" / "nga"
+
+
+def nga_file(name: str, refresh: bool) -> Path:
+    path = NGA_CACHE / name
+    if path.exists() and not refresh:
+        return path
+    NGA_CACHE.mkdir(parents=True, exist_ok=True)
+    print(f"  downloading {name}…")
+    tmp = path.with_suffix(".part")
+    req = urllib.request.Request(f"{NGA_DATA}/{name}", headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=300) as resp, open(tmp, "wb") as f:
+        while chunk := resp.read(1 << 20):
+            f.write(chunk)
+    tmp.replace(path)
+    return path
+
+
+def fetch_nga(limit: int, refresh: bool = False) -> Iterator[dict]:
+    csv.field_size_limit(sys.maxsize)
+    images: dict[str, dict] = {}
+    with open(nga_file("published_images.csv", refresh), newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["viewtype"] == "primary" and r["openaccess"] == "1" and r["iiifurl"]:
+                images.setdefault(r["depictstmsobjectid"], r)
+
+    objects = []
+    with open(nga_file("objects.csv", refresh), newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["accessioned"] == "1" and r["objectid"] in images:
+                objects.append(r)
+
+    # ~85% of NGA's open-access works are prints and drawings, so a plain sample
+    # misses most paintings. Take paintings first, then other 3D/photo work, then
+    # the rest; within each group use a deterministic spread across the collection.
+    priority = {"painting": 0, "sculpture": 1, "photograph": 2, "decorative art": 3}
+    objects.sort(key=lambda r: (
+        priority.get(r["visualbrowserclassification"], 9),
+        hashlib.md5(r["objectid"].encode()).hexdigest(),
+    ))
+    for r in objects[:limit]:
+        yield normalize_nga(r, images[r["objectid"]])
+
+
+def to_int(v) -> int | None:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def normalize_nga(r: dict, img: dict) -> dict:
+    iiif = img["iiifurl"].rstrip("/")
+    return {
+        "id": f"nga:{r['objectid']}",
+        "source": "nga",
+        "source_id": r["objectid"],
+        "source_url": f"https://www.nga.gov/collection/art-object-page.{r['objectid']}.html",
+        "license": "CC0-1.0",
+        "title": clean(r.get("title")) or "Untitled",
+        "artist": clean(r.get("attribution")),
+        "date_text": clean(r.get("displaydate")),
+        "year_start": to_int(r.get("beginyear")),
+        "medium": clean(r.get("medium")),
+        "classification": normalize_category(
+            r.get("visualbrowserclassification"), r.get("classification"), r.get("medium")),
+        "thumb_url": f"{iiif}/full/!400,400/0/default.jpg",
+        "image_url": f"{iiif}/full/!1200,1200/0/default.jpg",
+        "colors": None,
+    }
+
+
+# --------------------------------------------------------------------------- CMA
+
+CMA_API = "https://openaccess-api.clevelandart.org/api/artworks/"
+CMA_FIELDS = "id,accession_number,title,creators,culture,creation_date,creation_date_earliest,technique,type,url,images,share_license_status"
+
+
+def fetch_cma(limit: int, page_size: int = 500) -> Iterator[dict]:
+    skip, got = 0, 0
+    while got < limit:
+        qs = urllib.parse.urlencode({
+            "cc0": 1, "has_image": 1, "limit": page_size, "skip": skip, "fields": CMA_FIELDS,
+        })
+        resp = http("GET", f"{CMA_API}?{qs}")
+        rows = resp.get("data") or []
+        if not rows:
+            return
+        skip += len(rows)
+        for r in rows:
+            item = normalize_cma(r)
+            if item:
+                got += 1
+                yield item
+                if got >= limit:
+                    return
+        time.sleep(0.3)
+
+
+def normalize_cma(r: dict) -> dict | None:
+    web = ((r.get("images") or {}).get("web") or {}).get("url")
+    if not web or r.get("share_license_status") != "CC0":
+        return None
+    creators = r.get("creators") or []
+    artist = creators[0].get("description", "").split(" (")[0] if creators else None
+    if not artist and r.get("culture"):
+        artist = r["culture"][0]
+    return {
+        "id": f"cma:{r['id']}",
+        "source": "cma",
+        "source_id": str(r["id"]),
+        "source_url": r.get("url") or f"https://clevelandart.org/art/{r.get('accession_number')}",
+        "license": "CC0-1.0",
+        "title": clean(r.get("title")) or "Untitled",
+        "artist": clean(artist),
+        "date_text": clean(r.get("creation_date")),
+        "year_start": r.get("creation_date_earliest"),
+        "medium": clean(r.get("technique")),
+        "classification": normalize_category(r.get("type"), r.get("technique")),
+        # CMA has no IIIF; these are its open-access CDN URLs (~750px web JPEGs).
+        "thumb_url": web,
+        "image_url": web,
+        "colors": None,
+    }
+
+
+# --------------------------------------------------------------------------- Wellcome
+# Works API, filtered to Public Domain Mark / CC0 images served over IIIF. The API
+# only pages through the first 10,000 hits of a query, so we split by century.
+
+WELLCOME_WORKS = "https://api.wellcomecollection.org/catalogue/v2/works"
+WELLCOME_PERIODS = [
+    ("1000-01-01", "1499-12-31"), ("1500-01-01", "1599-12-31"), ("1600-01-01", "1699-12-31"),
+    ("1700-01-01", "1799-12-31"), ("1800-01-01", "1849-12-31"), ("1850-01-01", "1899-12-31"),
+    ("1900-01-01", "1949-12-31"),
+]
+WELLCOME_LICENSES = {"pdm": "PDM-1.0", "cc-0": "CC0-1.0"}
+
+
+def wellcome_pages(date_from: str, date_to: str) -> Iterator[list[dict]]:
+    for page in range(1, 101):  # 100 pages x 100 = the API's 10k cap
+        qs = urllib.parse.urlencode({
+            "items.locations.license": "pdm,cc-0",
+            "items.locations.locationType": "iiif-image",
+            "production.dates.from": date_from,
+            "production.dates.to": date_to,
+            "include": "items,contributors,production,genres",
+            "pageSize": 100,
+            "page": page,
+        })
+        resp = http("GET", f"{WELLCOME_WORKS}?{qs}")
+        rows = resp.get("results") or []
+        if not rows:
+            return
+        yield rows
+        if page >= (resp.get("totalPages") or 0):
+            return
+        time.sleep(0.2)
+
+
+def fetch_wellcome(limit: int) -> Iterator[dict]:
+    got = 0
+    for rows in interleave(*(wellcome_pages(a, b) for a, b in WELLCOME_PERIODS)):
+        for w in rows:
+            item = normalize_wellcome(w)
+            if item:
+                got += 1
+                yield item
+                if got >= limit:
+                    return
+
+
+def _wellcome_name(name: str | None) -> str | None:
+    """'White, T., 1730-1775.' -> 'White, T.'"""
+    if not name:
+        return None
+    name = re.sub(r",\s*[a-z][a-z ]*\.?$", "", name.strip())  # trailing role: ", artist."
+    name = re.sub(r",?\s*(active |fl\. |approximately |born |died )?\d{3,4}\??(-\d{0,4}\??)?\.?$", "", name)
+    return name.rstrip(",. ") + ("." if re.search(r"\b[A-Z]$", name.rstrip(",. ")) else "")
+
+
+def normalize_wellcome(w: dict) -> dict | None:
+    loc = next((l for it in w.get("items") or [] for l in it.get("locations") or []
+                if (l.get("locationType") or {}).get("id") == "iiif-image"
+                and (l.get("license") or {}).get("id") in WELLCOME_LICENSES), None)
+    if not loc or not loc.get("url"):
+        return None
+    thumb, image = iiif_sizes(loc["url"].removesuffix("/info.json"))
+    contributors = w.get("contributors") or []
+    primary = next((c for c in contributors if c.get("primary")), contributors[0] if contributors else None)
+    production = w.get("production") or []
+    date_text = next((d.get("label") for p in production for d in p.get("dates") or [] if d.get("label")), None)
+    physical = clean(w.get("physicalDescription"))
+    medium = None
+    if physical:
+        medium = physical.split(";")[0].strip()                      # drop "; image 13.9 x 9.8 cm"
+        medium = re.sub(r"^\d+\s+[\w ]+?\s*:\s*", "", medium)      # "1 print : etching" -> "etching"
+        if re.fullmatch(r"\d+\s+\w+", medium):                     # bare "1 print" says nothing
+            medium = None
+    genres = " ".join(g.get("label", "") for g in w.get("genres") or [])
+    return {
+        "id": f"wellcome:{w['id']}",
+        "source": "wellcome",
+        "source_id": w["id"],
+        "source_url": f"https://wellcomecollection.org/works/{w['id']}",
+        "license": WELLCOME_LICENSES[loc["license"]["id"]],
+        "title": clean(w.get("title")) or "Untitled",
+        "artist": clean(_wellcome_name(((primary or {}).get("agent") or {}).get("label"))),
+        "date_text": clean(date_text),
+        "year_start": first_year(date_text),
+        "medium": medium or None,
+        "classification": normalize_category(genres, physical, (w.get("workType") or {}).get("label")),
+        "thumb_url": thumb,
+        "image_url": image,
+        "colors": None,
+    }
+
+
+# --------------------------------------------------------------------------- Rijksmuseum
+# Linked Art search API (no key). Search returns object ids only; each object is
+# fetched for its metadata and image licence. Images of works still in copyright
+# are marked "Copyright" and skipped. Searches are split by type and century so a
+# capped import mixes paintings, drawings, prints and photographs.
+
+RIJKS_SEARCH = "https://data.rijksmuseum.nl/search/collection"
+RIJKS_EN = "http://vocab.getty.edu/aat/300388277"
+RIJKS_QUERIES = [  # (share of the limit, type, creationDate wildcards)
+    (0.35, "painting", [None]),
+    (0.25, "drawing", ["15*", "16*", "17*", "18*"]),
+    (0.25, "print", ["15*", "16*", "17*", "18*"]),
+    (0.15, "photograph", ["18*", "190*", "191*"]),
+]
+
+
+def rijks_ids(type_: str, date: str | None) -> Iterator[list[str]]:
+    params = {"type": type_, "imageAvailable": "true"}
+    if date:
+        params["creationDate"] = date
+    url = f"{RIJKS_SEARCH}?{urllib.parse.urlencode(params)}"
+    while url:
+        resp = http("GET", url, headers={"Accept": "application/ld+json"})
+        ids = [i["id"] for i in resp.get("orderedItems") or []]
+        if not ids:
+            return
+        yield ids
+        url = (resp.get("next") or {}).get("id")
+
+
+def rijks_object(obj_id: str) -> dict | None:
+    try:
+        return http("GET", obj_id, headers={"Accept": "application/ld+json"}, retries=3)
+    except RuntimeError as e:
+        print(f"  skip {obj_id}: {e}", file=sys.stderr)
+        return None
+
+
+def fetch_rijks(limit: int) -> Iterator[dict]:
+    seen: set[str] = set()
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for share, type_, dates in RIJKS_QUERIES:
+            cap, got = round(limit * share), 0
+            for ids in interleave(*(rijks_ids(type_, d) for d in dates)):
+                ids = [i for i in ids if i not in seen]
+                seen.update(ids)
+                for obj in pool.map(rijks_object, ids):
+                    item = normalize_rijks(obj, type_) if obj else None
+                    if item:
+                        got += 1
+                        yield item
+                        if got >= cap:
+                            break
+                if got >= cap:
+                    break
+            print(f"  rijks {type_}: {got}")
+
+
+def _lang(entry: dict) -> str | None:
+    return _one(entry.get("language")).get("id")
+
+
+def _en_first(entries: list[dict]) -> str | None:
+    texts = [(e.get("content"), _lang(e)) for e in _many(entries) if isinstance(e.get("content"), str)]
+    for text, lang in texts:
+        if lang == RIJKS_EN:
+            return text
+    return texts[0][0] if texts else None
+
+
+def _notation_en(entries: list[dict]) -> list[str]:
+    out = []
+    for e in entries or []:
+        if not isinstance(e, dict):
+            continue
+        for n in e.get("notation") or []:
+            if isinstance(n, dict) and n.get("@language") == "en" and n.get("@value"):
+                value = re.sub(r"\s*\([^)]*\)", "", n["@value"]).strip()  # "oil paint (paint)" -> "oil paint"
+                if value and value not in out:
+                    out.append(value)
+    return out
+
+
+RIJKS_ROLES = {"printmaker", "painter", "draughtsman", "draftsman", "photographer", "publisher",
+               "maker", "artist", "sculptor", "engraver", "etcher", "designer", "printer", "vendor"}
+
+
+def _one(x) -> dict:
+    """Linked Art fields may be a dict or a list of dicts."""
+    if isinstance(x, list):
+        x = x[0] if x else {}
+    return x if isinstance(x, dict) else {}
+
+
+def _many(x) -> list[dict]:
+    if isinstance(x, dict):
+        return [x]
+    return [e for e in x or [] if isinstance(e, dict)]
+
+
+def normalize_rijks(o: dict, type_: str) -> dict | None:
+    try:
+        return _normalize_rijks(o, type_)
+    except Exception as e:  # odd records shouldn't stop a long import
+        print(f"  skip {o.get('id')}: {type(e).__name__}: {e}", file=sys.stderr)
+        return None
+
+
+def _normalize_rijks(o: dict, type_: str) -> dict | None:
+    image_base, is_public_domain, page = None, False, None
+    for so in _many(o.get("subject_of")):
+        for do in _many(so.get("digitally_carried_by")):
+            points = [a.get("id", "") for a in _many(do.get("access_point"))]
+            for ap in points:
+                if "iiif.micr.io" in ap:
+                    image_base = ap.split("/full/")[0]
+                    is_public_domain = any("publicdomain" in str(r.get("content", ""))
+                                           for r in _many(do.get("referred_to_by")))
+                elif "rijksmuseum.nl" in ap and "/collectie/object/" in ap:
+                    page = ap.replace("/nl/collectie/object/", "/en/collection/object/")
+    if not image_base or not is_public_domain:
+        return None
+
+    names = [i for i in _many(o.get("identified_by")) if i.get("type") == "Name"]
+    object_number = next((i.get("content") for i in _many(o.get("identified_by"))
+                          if i.get("type") == "Identifier"), None)
+    produced = _one(o.get("produced_by"))
+    maker = _en_first(_many(produced.get("referred_to_by")))
+    if maker:
+        maker = re.sub(r"\s*\([^)]*\)\s*$", "", maker)  # drop "(signed by artist)" etc.
+    timespan = _one(produced.get("timespan"))
+    date_text = _en_first(_many(timespan.get("identified_by")))
+    techniques = _notation_en(_many(produced.get("technique")))
+    for part in _many(produced.get("part")):
+        techniques += [t for t in _notation_en(_many(part.get("technique"))) if t not in techniques]
+    materials = _notation_en(_many(o.get("made_of")))
+    medium = ", ".join(t for t in techniques
+                       if t.lower() not in RIJKS_ROLES and not t.lower().startswith("after "))
+    if materials:
+        medium = f"{medium} on {', '.join(materials)}" if medium else ", ".join(materials)
+    thumb, image = iiif_sizes(image_base)
+    obj_id = o["id"].rsplit("/", 1)[-1]
+    return {
+        "id": f"rijks:{obj_id}",
+        "source": "rijks",
+        "source_id": obj_id,
+        "source_url": page or (f"https://www.rijksmuseum.nl/en/collection/{object_number}" if object_number else o["id"]),
+        "license": "PDM-1.0",
+        "title": clean(_en_first(names)) or "Untitled",
+        "artist": clean(maker),
+        "date_text": clean(date_text),
+        "year_start": first_year((timespan.get("begin_of_the_begin") or "")[:4], date_text),
+        "medium": clean(medium),
+        "classification": normalize_category(type_, medium),
+        "thumb_url": thumb,
+        "image_url": image,
+        "colors": None,
+    }
+
+
+# --------------------------------------------------------------------------- Library of Congress
+# Not everything at LoC is public domain, so we only take collections that LoC
+# lists as "No known restrictions on publication". Pages are interleaved across
+# collections so a capped import samples each of them.
+
+LOC_COLLECTIONS = {  # slug: (category, medium) -- LoC's own format field is just "photo, print, drawing"
+    "japanese-fine-prints-pre-1915": ("print", "woodblock print"),
+    "works-progress-administration-posters": ("poster", "poster"),
+    "baseball-cards": ("print", "baseball card, chromolithograph"),
+    "prokudin-gorskii": ("photograph", "color photograph, three-color process"),
+    "fsa-owi-color-photographs": ("photograph", "color photograph"),
+    "photochrom-prints": ("photograph", "photochrom print"),
+    "detroit-publishing-company": ("photograph", "photograph"),
+}
+
+
+def loc_pages(slug: str) -> Iterator[list[dict]]:
+    page, failures = 1, 0
+    while True:
+        qs = urllib.parse.urlencode({"fo": "json", "c": 100, "sp": page, "fa": "online-format:image"})
+        try:
+            resp = http("GET", f"https://www.loc.gov/collections/{slug}/?{qs}", retries=6)
+        except RuntimeError as e:  # one bad page shouldn't end a 45-minute import
+            failures += 1
+            print(f"  loc {slug} page {page} skipped: {str(e)[:120]}", file=sys.stderr)
+            if failures >= 5:
+                return
+            page += 1
+            time.sleep(30)
+            continue
+        rows = resp.get("results") or []
+        if not rows:
+            return
+        yield [(slug, r) for r in rows]
+        if not (resp.get("pagination") or {}).get("next"):
+            return
+        page += 1
+        time.sleep(1.5)  # LoC rate limits bursts on collection endpoints
+
+
+def fetch_loc(limit: int) -> Iterator[dict]:
+    got, seen = 0, set()
+    for rows in interleave(*(loc_pages(slug) for slug in LOC_COLLECTIONS)):
+        for slug, r in rows:
+            item = normalize_loc(r, *LOC_COLLECTIONS[slug])
+            if item and item["id"] not in seen:
+                seen.add(item["id"])
+                got += 1
+                yield item
+                if got >= limit:
+                    return
+
+
+def _loc_sized(urls: list[str]) -> list[tuple[int, str]]:
+    out = []
+    for u in urls or []:
+        base, _, frag = u.partition("#")
+        h = re.search(r"h=(\d+)", frag)
+        if base.endswith((".jpg", ".jpeg", ".png")):
+            out.append((int(h.group(1)) if h else 0, base))
+    return sorted(out)
+
+
+def _loc_name(name: str | None) -> str | None:
+    """LoC search results lower-case names: 'delano, jack' -> 'Jack Delano'."""
+    if not name:
+        return None
+    parts = [p.strip() for p in name.split(",")]
+    if len(parts) == 2 and all(parts) and not re.search(r"\d", name):
+        name = f"{parts[1]} {parts[0]}"
+    return name.title() if name.islower() else name
+
+
+def normalize_loc(r: dict, category: str, medium: str) -> dict | None:
+    sized = _loc_sized(r.get("image_url"))
+    if not sized or r.get("access_restricted"):
+        return None
+    thumb = next((u for h, u in sized if h >= 300), sized[-1][1])
+    image = sized[-1][1]
+    url = (r.get("id") or r.get("url") or "").replace("http://", "https://")
+    m = re.search(r"/item/([^/]+)/?", url)
+    if not m:
+        return None
+    date = r.get("date")
+    contributors = r.get("contributor") or []
+    return {
+        "id": f"loc:{m.group(1)}",
+        "source": "loc",
+        "source_id": m.group(1),
+        "source_url": url,
+        "license": "NKR",  # LoC: "No known restrictions on publication"
+        "title": clean(r.get("title")) or "Untitled",
+        "artist": clean(_loc_name(contributors[0] if contributors else None)),
+        "date_text": clean(date[:4] if date and re.match(r"\d{4}-01-01", date) else date),
+        "year_start": first_year(date),
+        "medium": medium,
+        "classification": category,
+        "thumb_url": thumb,
+        "image_url": image,
+        "colors": None,
+    }
+
+
+# --------------------------------------------------------------------------- Typography (Internet Archive)
+# Type specimen books scanned on the Internet Archive, starting with the American
+# Type Founders catalogues listed at https://luc.devroye.org/fonts-73416.html.
+# Each page becomes one item. Page images come from the Archive's IIIF server;
+# the page's OCR text goes into `description` so typeface names are searchable.
+
+TYPE_BOOKS = [  # (Internet Archive identifier, short title, publisher)
+    ("ATF1893ClevelandSpecimen", "Catalogue and Price List (Cleveland Type Foundry)", "American Type Founders"),
+    ("pacificcoastblue00amerrich", "Pacific Coast Blue Book", "American Type Founders"),
+    ("specimensoftypeb00amer", "Specimens of Type, Borders, Ornaments", "American Type Founders"),
+    ("ATF1898DeskBook", "Desk Book of Type Specimens", "American Type Founders"),
+    ("deskbookoftypesp00amer", "Desk Book of Type Specimens", "American Type Founders"),
+    ("specimensofborde00ameriala", "Specimens of Borders and Ornaments", "American Type Founders"),
+    ("americanlinetyp00compgoog", "American Line Type Book", "American Type Founders"),
+    ("bookoftypespecim00barnrich", "Book of Type Specimens", "Barnhart Bros. & Spindler"),
+    ("ATF1909Supplement", "Supplement to the American Line Type Book", "American Type Founders"),
+    ("ATF1911SupplementNo2NYPL", "Supplement No. 2 to the American Line Type Book", "American Type Founders"),
+    ("americanspecimen00amerrich", "American Specimen Book of Type Styles", "American Type Founders"),
+    ("ATFBookOfAmericanTypes1934", "Book of American Types", "American Type Founders"),
+    ("ATFSupplementBookOfAmericanTypes1941", "Supplement to the Book of American Types", "American Type Founders"),
+    ("ATF1950DescriptivePriceList", "Foundry Type Descriptive Price List", "American Type Founders"),
+    ("ATFDescriptiveIndex1953", "Descriptive Index: ATF Foundry Type", "American Type Founders"),
+    ("ATFHandyTypeIndexTY138", "Handy Type Index", "American Type Founders"),
+    ("ATFHandyTypeIndexTY154_1969try2", "Handy Type Index", "American Type Founders"),
+    ("ATFHandyTypeIndexForm1010Rev1976", "Handy Type Index", "American Type Founders"),
+    # Found by searching archive.org (Dec 2026). Rights checked: pre-1931, or no
+    # copyright notice in the scan and no renewal in the CCE renewal records.
+    ("CentralBoston1892Specimen", "Popular Designs for Artistic Printers", "Central and Boston Type Foundries"),
+    ("specimensofprint00amerrich", "Specimens of Printing Types", "American Type Founders"),
+    ("cu31924014559730", "Handy Specimen Book", "American Type Founders"),
+    ("deskbookoftypesp01amer", "Desk Book of Type Specimens, Vol. 1", "American Type Founders"),
+    ("deskbookoftypesp02amer", "Desk Book of Type Specimens, Vol. 2", "American Type Founders"),
+    ("specimensandpri00incgoog", "Specimens and Price List of Brass Type", "American Type Founders"),
+    ("supplementarycat00daysrich", "Supplementary Catalogue: New Type Faces", "American Type Founders"),
+    ("specimenbookcata00amer", "Specimen Book and Catalogue", "American Type Founders"),
+    ("atf1941ntf", "New Type Faces", "American Type Founders"),
+    ("OrnamentsTypecastByATF1944", "Ornaments Typecast by ATF", "American Type Founders"),
+    ("ATF1950HandypacksTry3", "ATF Handypacks", "American Type Founders"),
+    ("ATFSectionAScriptFaces", "Script and Semiscript Faces", "American Type Founders"),
+    ("ATFSectionBPlainDisplayGothics", "Plain Display Gothics", "American Type Founders"),
+    ("ATFSectionCSpartanFamily", "Spartan Family", "American Type Founders"),
+    ("ATFHandyTypeIndexTY131", "Handy Type Index and Price List", "American Type Founders"),
+    ("ATFTypeFacesIndexTY11160M155LC", "Type Faces: Descriptive Index and Price List", "American Type Founders"),
+    ("ATFTypographicAccessoriesTY112AWM", "Typographic Accessories", "American Type Founders"),
+    ("ATFTypographicAccessoriesTY137c3", "Typographic Accessories", "American Type Founders"),
+    ("ATFTypographicAccessoriesTY142", "Typographic Accessories", "American Type Founders"),
+    ("ATFHandyTypeIndexTY154", "Handy Type Index", "American Type Founders"),
+    ("ATFFoundryUniversDebernyPeignotIP1968", "Foundry Univers", "American Type Founders"),
+    # Wood type: large display letters cut in wood for posters and bills.
+    ("ldpd_18607454_000", "Specimens of Wood Type, Borders, Rules", "Wm. H. Page & Co."),
+    ("ldpd_10147342_000", "Specimens of Chromatic Wood Type", "Wm. H. Page & Co."),
+    ("ldpd_12465515_000", "Specimens of Holly Wood Type", "Hamilton & Katz"),
+    ("case_wing_Z250_t884", "Tubbs Wood Type", "Tubbs & Co."),
+    # Other American foundries: ATF's predecessors (merged in 1892) and rivals.
+    ("ldpd_12198261_000", "Specimen of Printing Types and Ornaments", "Baltimore Type Foundry"),
+    ("condensedspecime00bost", "Condensed Specimen Book", "Boston Type Foundry"),
+    ("bub_gb_JfRBAAAAYAAJ", "Specimen and Price-List", "Cincinnati Type Foundry"),
+    ("printershandyboo00mack", "The Printers' Handy Book of Specimens", "MacKellar, Smiths & Jordan"),
+    ("specimensofprint00geor", "Specimens of Printing Types", "George Bruce's Son & Co."),
+    ("cu31924032183760", "Eleventh Book of Specimens", "MacKellar, Smiths & Jordan"),
+    ("specimenbookfrom00unse", "Specimen Book", "Boston Type Foundry"),
+    ("convenientbookof00allirich", "Convenient Book of Specimens", "Allison & Smith (Franklin Type Foundry)"),
+    ("specimenofprinti00lind", "Specimen of Printing Types", "Lindsay Type Foundry"),
+    ("specimensofprint00mackrich", "Specimens of Printing Types", "MacKellar, Smiths & Jordan"),
+    ("specimenbookcata00inlauoft", "Specimen Book and Catalog", "Inland Type Foundry"),
+    ("abridgedspecimen00keysrich", "Abridged Specimen Book", "Keystone Type Foundry"),
+]
+# Which collection each book belongs to (shown as a filter); anything not
+# listed is "atf".
+TYPE_COLLECTIONS = {"atf": "American Type Founders", "wood": "Wood type", "foundries": "Other American foundries",
+                    "linotype": "Linotype", "printers": "Printers' type books", "european": "European foundries & printers"}
+BOOK_COLLECTION = {
+    **{i: "wood" for i in ("ldpd_18607454_000", "ldpd_10147342_000", "ldpd_12465515_000", "case_wing_Z250_t884")},
+    **{i: "foundries" for i in (
+        "ldpd_12198261_000", "condensedspecime00bost", "bub_gb_JfRBAAAAYAAJ", "printershandyboo00mack",
+        "specimensofprint00geor", "cu31924032183760", "specimenbookfrom00unse", "convenientbookof00allirich",
+        "specimenofprinti00lind", "specimensofprint00mackrich", "specimenbookcata00inlauoft",
+        "abridgedspecimen00keysrich", "bookoftypespecim00barnrich", "CentralBoston1892Specimen")},
+}
+# Type specimen books scanned by the Library of Congress (found by searching
+# loc.gov/books, Dec 2026). Books already imported from the Internet Archive are
+# left out. All are pre-1931, or US Government Printing Office works (never
+# copyrighted). (LoC item id, short title, publisher, collection, (year, date) or None)
+# Volumes that aren't specimens: Fournier's Manuel typographique vol. 1 is his
+# treatise on punch-cutting and casting (the specimens are in vol. 2).
+LOC_SKIP_VOLUMES = {("06018136", 1)}
+LOC_TYPE_BOOKS = [
+    # European foundries and printers, 1742-1913
+    ("67047794", "Épreuves générales des caractères", "Claude Lamesle, Paris", "european", None),
+    ("49036654", "Modèles des caractères de l'imprimerie", "Pierre-Simon Fournier, Paris", "european", None),
+    ("67047798", "Les caractères de l'imprimerie", "Pierre-Simon Fournier, Paris", "european", None),
+    ("06018136", "Manuel typographique", "Pierre-Simon Fournier, Paris", "european", None),
+    ("49036655", "Essai d'une nouvelle typographie", "Louis Luce, Paris", "european", None),
+    ("65059804", "Les caractères et les vignettes de la fonderie", "Louis Delacolonge, Lyon", "european", None),
+    ("65058941", "Pel battesimo di S.A.R. Lodovico", "Giambattista Bodoni, Parma", "european", None),
+    ("65059025", "Épreuves des caractères de la fonderie", "F. G. Levrault, Strasbourg", "european", None),
+    ("26017331", "Muestras de los punzones y matrices", "Imprenta Real, Madrid", "european", None),
+    ("2021659720", "Spécimen des caractères", "Firmin Didot, Jules Didot et Molé, Paris", "european", None),
+    ("41030868", "Oratio Dominica in 150 languages", "Imprimerie Impériale, Paris", "european", None),
+    ("2021659719", "Caractères d'écriture de la fonderie", "Léger, Paris", "european", None),
+    ("02018918", "Manuale tipografico", "Giambattista Bodoni, Parma", "european", None),
+    ("65035050", "Spécimen des nouveaux caractères", "Pierre Didot, Paris", "european", None),
+    ("2020775269", "Fonderie en caractères de Léger", "Léger, Paris", "european", (1831, "c. 1831")),
+    ("65058729", "Type specimens", "Firmin-Didot, Paris", "european", (1850, "1800s")),
+    ("13021009", "Obraztsy shriftov tipografii", "Imperial Academy of Sciences, St. Petersburg", "european", None),
+    ("ltf89008894", "Illustrated price list of type and printing supplies", "Franz Mark & Co., St. Petersburg", "european", None),
+    # The catalogue's date (1943) is wrong: the title is in pre-1918 Russian spelling.
+    ("64051497", "Novye obraztsy tipov", "Revillon & Co. type foundry, St. Petersburg", "european", (1913, "before 1914")),
+    # American type foundries
+    ("rbpe.04602000", "New-England Specimen of Printing Types", "Mein and Fleeming, Boston", "foundries", (1766, "c. 1766")),
+    ("09024437", "Specimen of Printing Types and Ornaments", "J. Howe & Co., Philadelphia", "foundries", None),
+    ("78311239", "Specimen of Printing Types", "Boston Type & Stereotype Foundry", "foundries", None),
+    ("01026424", "Specimens of Printing Types", "George Bruce's Son & Co.", "foundries", None),
+    ("unk83007128", "Specimens of Book and Newspaper Faces", "James Conner's Sons", "foundries", (1880, "1880s")),
+    ("09031566", "Compact Specimens", "James Conner's Sons", "foundries", None),
+    ("09024486", "Latest and Standard Faces in Type", "John Ryan Foundry, Baltimore", "foundries", None),
+    ("unk83018990", "To Increase Your Business, Buy These Faces", "Inland Type Foundry", "foundries", None),
+    # Linotype: typefaces for Mergenthaler's line-casting machine
+    ("09021827", "Specimen Faces, Linotype Composition", "Walter B. Davis", "linotype", None),
+    ("13010564", "Linotype Matrices", "Mergenthaler Linotype Company", "linotype", None),
+    ("16004767", "Specimen Book of Type Styles", "Mergenthaler Linotype Company", "linotype", None),
+    ("unk82109051", "The Scotch Series", "Mergenthaler Linotype Company", "linotype", None),
+    ("23010825", "Linotype Decorative Material", "Mergenthaler Linotype Company", "linotype", None),
+    # Printers' and typesetters' type books, showing the faces they had in stock
+    ("06006853", "Specimens of the Job Room Types", "Government Printing Office", "printers", None),
+    ("10003444", "Specimens of the Job Division Type", "Government Printing Office", "printers", None),
+    ("unk83008096", "Specimens of Type Faces, Brass Rule", "Government Printing Office", "printers", None),
+    ("21003580", "Specimen Book of Type", "Government Printing Office", "printers", None),
+    ("ca27000223", "Specimen Book of Type Faces", "Government Printing Office", "printers", None),
+    ("51060623", "Specimens of Type Faces", "Government Printing Office", "printers", (1951, "1951")),
+    ("09024502", "Specimens of Book and Job Types", "McQueen & Wallace, Washington", "printers", None),
+    ("42046772", "The Carey Type Book", "Carey Printing Company, New York", "printers", None),
+    ("23008855", "Type Book", "Phillips & Wienes, New York", "printers", None),
+    ("21015500", "A Printed Specimen of Caslon Old Style", "Redfield-Kendrick-Odell Co., New York", "printers", None),
+    ("21016063", "A Book of Type Sheets for Advertising Layout Men", "Hugo Jahn, Wentworth Institute", "printers", None),
+    ("23017391", "Specimen Book of Type Faces and Decorative Material", "David Gildea & Co., New York", "printers", None),
+    ("23009649", "The J. J. Little Book of Types", "J. J. Little & Ives Company, New York", "printers", None),
+    ("24025344", "Type Faces", "Frederic Nelson Phillips, New York", "printers", None),
+]
+
+# Dates for scans whose Archive record has none: (year to sort by, date as shown).
+TYPE_BOOK_DATES = {
+    # Undated leaflets from ATF's "Specimen Selections of ATF Leading Type Faces"
+    # folder. Section C (Spartan Family) has printing code 50M1053SP, October 1953.
+    "ATFSectionAScriptFaces": (1953, "c. 1953"),
+    "ATFSectionBPlainDisplayGothics": (1953, "c. 1953"),
+    # The Archive record says "188-?".
+    "case_wing_Z250_t884": (1885, "1880s"),
+}
+IA_CACHE = ROOT / "importer" / ".cache" / "ia"
+FACE_STOPWORDS = {"AMERICAN", "TYPE", "FOUNDERS", "COMPANY", "POINT", "THE", "AND", "OF", "NO", "BOTH",
+                  "PER", "SET", "EACH", "FONT", "FONTS", "LINE", "SIZES", "ALL", "THIS", "OUR"}
+
+
+def ia_download(url: str, dest: Path) -> Path | None:
+    if dest.exists():
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    for attempt in range(4):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=300) as resp, open(tmp, "wb") as f:
+                while chunk := resp.read(1 << 20):
+                    f.write(chunk)
+            tmp.replace(dest)
+            return dest
+        except (urllib.error.URLError, TimeoutError, ConnectionError, HTTPException) as e:
+            print(f"  download failed ({e}), retrying…", file=sys.stderr)
+            time.sleep(5 * (attempt + 1))
+    return None
+
+
+def ia_page_text(djvu_xml: Path | None) -> dict[int, str]:
+    """leaf number -> cleaned OCR words, streamed so 20+ MB files stay cheap."""
+    import xml.etree.ElementTree as ET
+    out: dict[int, str] = {}
+    if not djvu_xml:
+        return out
+    for _, el in ET.iterparse(djvu_xml):
+        if el.tag != "OBJECT":
+            continue
+        m = re.search(r"_(\d{4,})\.djvu", el.get("usemap") or "")
+        if m:
+            words = [w.text.strip() for w in el.iter("WORD") if w.text]
+            words = [w.strip(".,;:!?()[]\"'") for w in words]
+            words = [w for w in words if len(w) >= 2 and re.fullmatch(r"[A-Za-z][A-Za-z'&-]*", w)]
+            out[int(m.group(1))] = " ".join(words)
+        el.clear()
+    return out
+
+
+# Typeface classification for specimen pages. Each page's OCR text is matched
+# against typeface names from ATF-era catalogues; each name maps to one class.
+# Longer names are matched first and then blanked out, so "Cloister Black" counts
+# as blackletter and not also as Cloister (oldstyle). Generic catalogue words
+# ("Gothic", "Antique", "Script", "Border") are matched last.
+TYPE_CLASSES = {  # slug -> label shown on the site
+    "blackletter": "Blackletter",
+    "oldstyle": "Oldstyle serif",
+    "transitional": "Transitional serif",
+    "modern": "Modern serif (Didone)",
+    "slab": "Slab serif",
+    "grotesque": "Grotesque sans",
+    "geometric": "Geometric sans",
+    "humanist": "Humanist sans",
+    "engraved": "Copperplate & engravers",
+    "script": "Script",
+    "display": "Display & decorative",
+    "ornament": "Ornaments, borders & initials",
+}
+TYPEFACE_CLASS_NAMES = {
+    "blackletter": [
+        "Old English", "Engravers Old English", "Cloister Black", "Wedding Text", "Goudy Text",
+        "Goudy Lombardic", "Lombardic", "Caxton Black", "Tudor Black", "Flemish Black", "Priory Text",
+        "Priory Black", "Church Text", "Black Text", "Abbey Text", "Satanick", "Bradley", "Fraktur",
+        "Schwabacher", "German+", "Text Black", "Card Text", "Missal", "Pen Text",
+    ],
+    "oldstyle": [
+        "Caslon", "Garamond", "Garamont", "Cloister", "Jenson", "Kennerley", "Goudy", "Bookman",
+        "French Old Style", "Old Style", "Oldstyle", "Elzevir", "Ronaldson", "Cheltenham", "Della Robbia", "Delia Robbia",
+        "Bembo", "Centaur", "Poliphilus", "Plantin", "Janson", "Italian Old Style", "Venetian",
+        "Cushing", "Bulfinch", "Deepdene", "Truesdell", "Cochin", "Lutetia", "Antique Old Style",
+        "Post Old Style", "Lining Old Style", "Binny", "Cooper", "Heritage+", "Benedictine",
+        "Century Old Style", "Original Old Style", "Light Old Style", "Kenilworth", "Mazarin", "Old Roman",
+    ],
+    "transitional": [
+        "Baskerville", "Bulmer", "Century+", "Century Expanded", "Century Schoolbook", "Scotch Roman",
+        "Scotch", "Bell+", "Fournier", "Caledonia", "Monticello", "Electra", "Whittier", "Roycroft",
+    ],
+    "modern": [
+        "Bodoni", "Didot", "Torino", "Modern Roman", "Craw Modern", "Onyx", "Corvinus", "Falstaff",
+        "Fat Face", "Normande", "Thorne", "Modern+",
+    ],
+    "slab": [
+        "Clarendon", "Craw Clarendon", "Stymie", "Memphis", "Rockwell", "Beton", "Karnak", "Cairo",
+        "Girder", "Egyptian", "Egyptienne", "Antique+", "Ionic", "Tower+", "City+", "Modern Antique",
+        "Lining Antique", "Contact+", "Excelsior",
+    ],
+    "grotesque": [
+        "Gothic", "Franklin Gothic", "News Gothic", "Alternate Gothic", "Lightline Gothic",
+        "Monotone Gothic", "Lining Gothic", "Trade Gothic", "Record Gothic", "Globe Gothic",
+        "Railroad Gothic", "Headline Gothic", "Commerce Gothic", "Bank Gothic", "Standard+",
+        "Akzidenz", "Helvetica", "Univers", "Folio+", "Venus+", "Grotesque", "Grotesk", "Sans Serif",
+        "Gothic Condensed", "Gothic Extended",
+    ],
+    "geometric": [
+        "Futura", "Spartan", "Kabel", "Tempo+", "Vogue+", "Metro+", "Erbar",
+        "Nobel", "Bernhard Gothic", "Topic+", "Avant Garde", "Twentieth Century+",
+    ],
+    "humanist": [
+        "Gill Sans", "Optima", "Stellar", "Lydian", "Syntax", "Frutiger", "Goudy Sans", "Radiant",
+    ],
+    "engraved": [
+        "Copperplate Gothic", "Copperplate", "Engravers Roman", "Engravers Bold", "Engravers Shaded",
+        "Engravers Litho", "Engravers Gothic", "Engravers", "Plate Gothic", "Lining Plate Gothic",
+        "Steelplate Gothic", "Card Mercantile", "Bank Gothic Engravers",
+    ],
+    "script": [
+        "Script", "Semiscript", "Spencerian", "Bank Script", "Typo Script", "Commercial Script",
+        "Royal Script", "Kaufmann", "Coronet", "Park Avenue", "Hauser", "Mistral", "Murray Hill",
+        "Lydian Cursive", "Grayda", "Signal+", "Bernhard Tango", "Bernhard Cursive", "Liberty+",
+        "Brush+", "Repro Script", "Stationers Semiscript", "Cursive", "Palace Script", "Legend+",
+        "Thompson Quillscript", "Quillscript", "Dom Casual", "Flash+", "Balloon+", "Freehand",
+        "Trafton", "Ondine", "Ribbon+", "Raleigh Cursive", "Gillies Gothic", "Artscript",
+        "Typo Upright", "Kuenstler", "Snell Roundhand", "Roundhand",
+    ],
+    "display": [
+        "Broadway", "Hobo", "Stencil", "Neuland", "Barnum", "Ultra Modern", "Gallia", "Lexington",
+        "Cooper Black", "Pabst", "Tuscan", "Rustic", "Shaded", "Outline", "Openface", "Inline",
+        "Ornamented", "Cameo+", "Huxley", "Fantail", "Bernhard Fashion", "Parisian", "Modernique",
+        "Novel Gothic", "Agency Gothic", "Chic+", "Greco", "Rugged Roman", "Robur", "Eagle+",
+        "Playbill", "Old Bowery", "Tea Chest", "Thunderbird", "Umbra", "Cartoon", "Hadriano",
+        "De Vinne", "Packard", "Windsor", "French Antique", "Jim Crow", "Gothic Outline",
+        "Card Gothic", "Hess Neobold", "Saint Clair", "Pericles", "Civilite", "Caslon Antique",
+        "Goudy Antique", "Gold Rush", "Dynamic+", "Bodoni Open", "Caslon Openface", "Cloister Initials",
+        # Victorian and Art Nouveau display faces of the 1880s–1900s catalogues
+        "Binner", "Howland", "Arlington", "Eastman", "Iroquois", "Skjald", "Quentell", "Rubens",
+        "McCullagh", "Rimpled", "Archaic", "Runic", "Virile", "Houghton", "Dynamo+", "Columbian",
+        "Mortised+", "Alaskan", "Outing", "Laclede", "Alfereta", "Raphael", "Parthenian", "Broadgauge",
+        "Romanesque", "Duerer", "Erebus", "Longfellow", "Typewriter+", "Boston Breton", "Breton+",
+        "Lafayette+", "Jefferson+", "Lincoln+", "Webster+", "Atlanta+", "Plymouth+", "Club+", "Navy+",
+        "Signet+", "University+", "Quaint+", "Facade+", "Pastel+", "Celtic", "Tudor+", "Victoria+",
+        "Grecian", "Ronaldson Gothic", "Ringlet", "Mikado", "Taylor Gothic", "Bradley Outline", "Jenson Heavy",
+    ],
+    "ornament": [
+        "Border", "Ornament", "Initials", "Dingbats", "Flourishes", "Vignettes", "Corners+",
+        "Brass Rule", "Rule Border", "Typecast Ornaments", "Decorative Material", "Florets", "Collins Florets",
+        "Combination Border", "Combination Ornaments", "Baseball+", "Geometrical Border",
+    ],
+}
+# Generic words: only count when no specific name on the page claims the class.
+_GENERIC_FACES = {"gothic", "antique", "script", "old style", "oldstyle", "modern", "cursive", "brush",
+                  "standard", "century", "bell", "city", "tower", "flash", "signal", "legend", "liberty",
+                  "german", "contact", "eagle", "venus", "metro", "topic", "tempo", "chic", "dynamic"}
+# Pages about presses, cabinets and other equipment are not type specimens.
+_EQUIPMENT = re.compile(r"\b(stitchers?|galleys?|cabinets?|cutters?|presses|quoins?|composing sticks?|"
+                        r"imposing|mitering|perforators?|motors?|machines?|trimmers?|mallets?|tweezers|"
+                        r"racks?|chases|ink fountain|paper cutter|lever|wire)\b", re.I)
+# Names ending in "+" are ordinary words; they count only before a type word.
+_STYLE_WORD = r"\s+(?:series|italic|bold|condensed|extended|expanded|schoolbook|open|shaded|light|outline|extra|no|point|title|text|gothic|roman)\b"
+_FACE_PATTERNS = sorted(
+    ((name, cls) for cls, names in TYPEFACE_CLASS_NAMES.items() for name in names),
+    key=lambda nc: -len(nc[0]),
+)
+def _face_rx(name: str) -> re.Pattern:
+    needs_style = name.endswith("+")
+    words = name.rstrip("+").split()
+    body = r"\b" + r"\s*".join(map(re.escape, words)) + r"s?\b"
+    return re.compile(body + (f"(?={_STYLE_WORD})" if needs_style else ""), re.I)
+
+
+_FACE_REGEX = [(name.rstrip("+"), cls, _face_rx(name)) for name, cls in _FACE_PATTERNS]
+
+
+def is_equipment_page(text: str) -> bool:
+    """Catalogue pages selling presses, cabinets, galleys and other tools, not type."""
+    return len({m.group(1).lower() for m in _EQUIPMENT.finditer(text or "")}) >= 3
+
+
+def type_classes(text: str) -> list[str]:
+    """Classes of the typefaces named on a page, most-mentioned first. Index,
+    contents and price-list pages (many classes at once) return []."""
+    if not text or len({m.group(1).lower() for m in _EQUIPMENT.finditer(text)}) >= 3:
+        return []
+    counts: dict[str, int] = {}
+    generic: dict[str, int] = {}
+    for name, cls, rx in _FACE_REGEX:
+        text, n = rx.subn(" ", text)
+        if n:
+            target = generic if name.lower() in _GENERIC_FACES else counts
+            target[cls] = target.get(cls, 0) + n
+    if not counts:
+        counts = generic
+    if len(counts) > 3:
+        return []
+    return sorted(counts, key=lambda c: -counts[c])
+
+
+def typeface_name(text: str) -> str | None:
+    """Best-effort typeface from OCR, e.g. '... OUTING SERIES 12 POINT ...' -> 'Outing Series'."""
+    for m in re.finditer(r"\b((?:[A-Z]{3,} ){1,3})SERIES\b", text):
+        words = [w for w in m.group(1).split() if w not in FACE_STOPWORDS]
+        if words:
+            return " ".join(w.title() for w in words) + " Series"
+    return None
+
+
+def ia_license(meta: dict, year: int | None) -> str | None:
+    lic = (meta.get("licenseurl") or "").lower()
+    rights = str(meta.get("rights") or meta.get("possible-copyright-status") or "").lower()
+    if "publicdomain/mark" in lic:
+        return "PDM-1.0"
+    if "publicdomain/zero" in lic:
+        return "CC0-1.0"
+    if "not_in_copyright" in rights or "without copyright notice" in rights or (year and year <= 1930):
+        return "PD-US"
+    return None  # unclear rights: skip the book
+
+
+def _page_service(canvas: dict) -> tuple[int | None, str | None]:
+    """(leaf number, IIIF image service URL) for a manifest canvas."""
+    try:
+        service = canvas["items"][0]["items"][0]["body"]["service"][0]["id"]
+    except (KeyError, IndexError, TypeError):
+        return None, None
+    m = re.search(r"_(\d{4,})\.(?:jp2|tif|jpg)", urllib.parse.unquote(service))
+    return (int(m.group(1)) if m else None), service
+
+
+def _ink(service: str) -> float | None:
+    """Pixels per thousand that differ sharply from the page's main tone, on a
+    small render with margins cropped. Blank paper (even with faint show-through)
+    scores 0; print scores above 0, whether dark on light or light on dark."""
+    from io import BytesIO
+    from PIL import Image  # optional dependency, see ia_blank_leaves
+    try:
+        req = urllib.request.Request(f"{service}/full/!200,200/0/default.jpg", headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            im = Image.open(BytesIO(resp.read())).convert("L")
+    except Exception:
+        return None
+    w, h = im.size
+    im = im.crop((int(w * .1), int(h * .08), int(w * .9), int(h * .92)))
+    hist = im.histogram()
+    total = sum(hist)
+    half, acc, paper = total / 2, 0, 255
+    for value, count in enumerate(hist):  # median grey = the page's main tone
+        acc += count
+        if acc >= half:
+            paper = value
+            break
+    off_tone = sum(hist[: max(paper - 55, 0)]) + sum(hist[min(paper + 55, 256):])
+    return off_tone / total * 1000
+
+
+def _ocr_is_noise(text: str) -> bool:
+    """True for empty OCR or the gibberish OCR makes of show-through on a blank
+    page ("ay oy aad ao ee Se ee"): hardly any words of four letters or more."""
+    words = text.split()
+    long_words = [w for w in words if len(w) >= 4]
+    return len(long_words) < 3 or len(long_words) < 0.25 * len(words)
+
+
+def ia_blank_leaves(identifier: str, candidates: dict[int, str]) -> set[int]:
+    """Leaves among `candidates` (pages with no real OCR text) that are blank paper.
+    Some catalogues are printed on one side only, so half their scans are blank.
+    Text-less pages can also be real specimens the OCR couldn't read (huge wood
+    type), so each one is checked for ink. Needs Pillow; without it nothing is
+    dropped. Results are cached next to the OCR files."""
+    if not candidates:
+        return set()
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        print("  (install Pillow to drop blank pages)", file=sys.stderr)
+        return set()
+    cache = IA_CACHE / f"{identifier}_ink2.json"
+    scores = {int(k): v for k, v in json.loads(cache.read_text()).items()} if cache.exists() else {}
+    todo = [leaf for leaf in candidates if leaf not in scores]
+    if todo:
+        with ThreadPoolExecutor(8) as pool:
+            for leaf, score in zip(todo, pool.map(lambda lf: _ink(candidates[lf]), todo)):
+                if score is not None:
+                    scores[leaf] = score
+        cache.write_text(json.dumps(scores))
+    # Blank paper scores exactly 0. Lightly printed pages (thin rules, faint text)
+    # can score 0.1–0.5, so only true zeros are dropped.
+    return {leaf for leaf in candidates if scores.get(leaf, 1.0) < 0.05}
+
+
+def fetch_typography(limit: int) -> Iterator[dict]:
+    got = 0
+    for identifier, short, publisher in TYPE_BOOKS:
+        try:
+            data = http("GET", f"https://archive.org/metadata/{identifier}")
+            meta = (data or {}).get("metadata") or {}
+            if not meta:
+                print(f"  skip {identifier}: no metadata (item unavailable)", file=sys.stderr)
+                continue
+            year = first_year(meta.get("date"), meta.get("year"))
+            date_label = str(year) if year else clean(meta.get("date"))
+            if identifier in TYPE_BOOK_DATES:
+                year, date_label = TYPE_BOOK_DATES[identifier]
+            license_ = ia_license(meta, year)
+            if not license_:
+                print(f"  skip {identifier}: rights unclear", file=sys.stderr)
+                continue
+            manifest = http("GET", f"https://iiif.archive.org/iiif/3/{identifier}/manifest.json")
+        except RuntimeError as e:
+            print(f"  skip {identifier}: {e}", file=sys.stderr)
+            continue
+        djvu_name = next((f["name"] for f in data.get("files", []) if f["name"].endswith("_djvu.xml")), None)
+        djvu = ia_download(f"https://archive.org/download/{identifier}/{urllib.parse.quote(djvu_name)}",
+                           IA_CACHE / f"{identifier}_djvu.xml") if djvu_name else None
+        text_by_leaf = ia_page_text(djvu)
+        canvases = manifest.get("items") or []
+        pages = [(i, *_page_service(c)) for i, c in enumerate(canvases)]
+        blank = ia_blank_leaves(identifier, {
+            leaf: service for i, leaf, service in pages
+            if service and leaf is not None and _ocr_is_noise(text_by_leaf.get(leaf, "")) and 2 <= i < len(canvases) - 2})
+        n = 0
+        for i, leaf, service in pages:
+            if not service:
+                continue
+            leaf = i if leaf is None else leaf
+            text = text_by_leaf.get(leaf, "")
+            if not text and (i < 2 or i >= len(canvases) - 2):
+                continue  # blank covers / endpapers
+            if leaf in blank:
+                continue  # unprinted back of a one-sided page
+            if is_equipment_page(text):
+                continue  # presses, cabinets and tools for sale: not a type specimen
+            face = typeface_name(text)
+            book = f"{short} ({date_label})" if date_label else short
+            thumb, image = iiif_sizes(service)
+            yield {
+                "id": f"ia:{identifier}/{leaf}",
+                "source": "ia",
+                "source_id": f"{identifier}/{leaf}",
+                "source_url": f"https://archive.org/details/{identifier}/page/n{i}/mode/1up",
+                "license": license_,
+                "title": f"{face} — {book}, p. {i + 1}" if face else f"{book}, p. {i + 1}",
+                "artist": publisher,
+                "date_text": date_label,
+                "year_start": year,
+                "medium": "wood type specimen book" if BOOK_COLLECTION.get(identifier) == "wood" else "type specimen book",
+                "collection": BOOK_COLLECTION.get(identifier, "atf"),
+                "book_id": f"ia:{identifier}",
+                "page_no": i + 1,
+                "classification": "typography",
+                "thumb_url": thumb,
+                "image_url": image,
+                "colors": None,
+                "description": text[:2000] or None,
+                "type_classes": type_classes(text),
+            }
+            n += 1
+            got += 1
+            if got >= limit:
+                print(f"  {identifier}: {n} pages")
+                return
+        print(f"  {identifier}: {n} pages")
+
+
+def fetch_loc_typography(limit: int) -> Iterator[dict]:
+    """Pages of the Library of Congress specimen books in LOC_TYPE_BOOKS."""
+    got = 0
+    have = {b[0] for b in TYPE_BOOKS}
+    for item_id, short, publisher, collection, date in LOC_TYPE_BOOKS:
+        try:
+            data = http("GET", f"https://www.loc.gov/item/{item_id}/?fo=json")
+        except RuntimeError as e:
+            print(f"  skip {item_id}: {e}", file=sys.stderr)
+            continue
+        item = data.get("item") or {}
+        year, date_label = date or (first_year(item.get("date")), clean(item.get("date")))
+        if not (year and year <= 1930) and "Government Printing Office" not in publisher:
+            print(f"  skip {item_id}: not clearly public domain ({date_label})", file=sys.stderr)
+            continue
+        resources = [r for r in data.get("resources") or [] if r.get("files")]
+        n = 0
+        for vol, res in enumerate(resources, 1):
+            if (item_id, vol) in LOC_SKIP_VOLUMES:
+                continue
+            resource_url = res.get("url") or f"https://www.loc.gov/item/{item_id}/"
+            pages = []
+            for i, files in enumerate(res["files"]):
+                info = next((f["info"] for f in files if f.get("info")), None)
+                if info:
+                    pages.append((i, info.removesuffix("/info.json")))
+                elif jpg := next((f["url"] for f in files if f.get("mimetype") == "image/jpeg"), None):
+                    pages.append((i, jpg))  # older scans without an image service: a plain JPEG
+            if not pages:
+                continue
+            # Books LoC had the Internet Archive scan are already on the site.
+            ia_id = re.search(r"gdcmassbookdig:([^:]+):", pages[0][1])
+            jpeg_only = all(p[1].endswith(".jpg") for p in pages)
+            if ia_id and ia_id.group(1) in have:
+                print(f"  skip {item_id}: already imported as {ia_id.group(1)}", file=sys.stderr)
+                break
+            text_by_page: dict[int, str] = {}
+            if res.get("fulltext_derivative"):
+                try:
+                    texts = http("GET", res["fulltext_derivative"], retries=3) or {}
+                    text_by_page = {int(k) - 1: clean(v.get("fulltext")) or "" for k, v in texts.items()
+                                    if k.isdigit() and isinstance(v, dict)}
+                except RuntimeError as e:
+                    print(f"  {item_id}: no text ({e})", file=sys.stderr)
+            cache_id = f"loc_{item_id}_{vol}"
+            blank = set() if jpeg_only else ia_blank_leaves(cache_id, {
+                i: service for i, service in pages
+                if _ocr_is_noise(text_by_page.get(i, "")) and 2 <= i < len(res["files"]) - 2})
+            vol_label = f", vol. {vol}" if len(resources) > 1 else ""
+            book = f"{short}{vol_label} ({date_label})" if date_label else f"{short}{vol_label}"
+            for i, service in pages:
+                text = text_by_page.get(i, "")
+                short_book = len(res["files"]) <= 4  # single sheets and leaflets have no covers
+                if i in blank or (not short_book and _ocr_is_noise(text) and (i < 2 or i >= len(res["files"]) - 2)):
+                    continue  # unprinted page, cover or endpaper
+                if is_equipment_page(text):
+                    continue  # presses, cabinets and tools for sale: not a type specimen
+                face = typeface_name(text)
+                thumb, image = (service, service) if service.endswith(".jpg") else iiif_sizes(service)
+                yield {
+                    "id": f"loc:type/{item_id}/{vol}/{i + 1}",
+                    "source": "loc",
+                    "source_id": f"type/{item_id}/{vol}/{i + 1}",
+                    "source_url": f"{resource_url.rstrip('/')}/?sp={i + 1}",
+                    "license": "PD-US",
+                    "title": f"{face} — {book}, p. {i + 1}" if face else f"{book}, p. {i + 1}",
+                    "artist": publisher,
+                    "date_text": date_label,
+                    "year_start": year,
+                    "medium": "type specimen book",
+                    "collection": collection,
+                    "book_id": f"loc:{item_id}/{vol}",
+                    "page_no": i + 1,
+                    "classification": "typography",
+                    "thumb_url": thumb,
+                    "image_url": image,
+                    "colors": None,
+                    "description": text[:2000] or None,
+                    "type_classes": type_classes(text),
+                }
+                n += 1
+                got += 1
+                if got >= limit:
+                    print(f"  {item_id}: {n} pages")
+                    return
+        print(f"  {item_id} {short}: {n} pages")
+
+
+# Wikimedia Commons categories of scanned specimen books and specimen leaves.
+# (category, publisher, collection, (year, date) or None to read each file's date,
+#  keep: regex a file title must match, or None for all files)
+COMMONS_API = "https://commons.wikimedia.org/w/api.php"
+COMMONS_SKIP_PAGES = {"Wzory pism (1912)": set(range(40, 48))}  # 1-based, in title order
+COMMONS_TYPE_CATEGORIES = [
+    ("Christophe Plantin type specimen, 1567", "Christophe Plantin, Antwerp", "european", (1567, "1567"), r"spread \d+\.tif$"),
+    ("Christophe Plantin type specimen, c. 1585", "Christophe Plantin, Antwerp", "european", (1585, "c. 1585"), r"^Plantin specimen c\. 1585 page \d+\.jpg$"),
+    ("Wzory pism rozmaitych znajdujących się w drukarni Banku Polskiego (1828)", "Drukarnia Banku Polskiego, Warsaw", "european", (1828, "1828"), None),
+    ("Wzory pism, winiet i obwódek Drukarni Uniwersyteckiéj (1841)", "Drukarnia Uniwersytecka, Kraków", "european", (1841, "1841"), None),
+    ("Wzory pism, winiet i obwódek drukarni \"Kurjera Warszawskiego\" (1882)", "Kurjer Warszawski, Warsaw", "european", (1882, "1882"), None),
+    ("Wzory pism Drukarni Wł. L. Anczyca (1884)", "Drukarnia Wł. L. Anczyca, Kraków", "european", (1884, "1884"), None),
+    ("Wzory pism Drukarni Związkowej w Krakowie (1896)", "Drukarnia Związkowa, Kraków", "european", (1896, "1896"), None),
+    ("Wzory czcionek (1903)", "Polish printing house", "european", (1903, "1903"), None),
+    # The 1912 book ends with photographs, paintings and colour plates printed as
+    # samples of the printer's work (pages 40-47): left out, they aren't type.
+    ("Wzory pism (1912)", "Polish printing house", "european", (1912, "1912"), None),
+    ("Wzory pism Zakładów Graficznych B. Wierzbicki i S-ka (1914)", "B. Wierzbicki i S-ka, Warsaw", "european", (1914, "1914"), None),
+    ("Wzory pism Drukarni Państwowej w Warszawie (1925)", "Drukarnia Państwowa, Warsaw", "european", (1925, "1925"), None),
+    # British foundries: single specimen leaves (photos of buildings and presses left out)
+    ("Caslon type foundry", "Caslon foundry, London", "european", None, r"specimen|canon|double pica|caslon old face"),
+    ("Figgins foundry", "Vincent Figgins, London", "european", None, r"figgins (?!.*geograph)"),
+    ("Fann Street Foundry", "Fann Street Foundry (Thorowgood), London", "european", None, r"specimen|slab|fat face"),
+    ("Miller & Richard", "Miller & Richard, Edinburgh", "european", None, r"type specimen|ornaments|borders|series"),
+]
+_PD_LICENSES = re.compile(r"^(public domain|pd|cc0|pdm)", re.I)
+
+
+def commons_api(params: dict) -> dict:
+    """Wikimedia rate-limits anonymous API clients, so calls are spaced out."""
+    time.sleep(3)
+    return http("GET", f"{COMMONS_API}?{urllib.parse.urlencode({'format': 'json', 'maxlag': 5, **params})}",
+                retries=8) or {}
+
+
+def commons_files(category: str) -> list[str]:
+    titles, cont = [], {}
+    while True:
+        r = commons_api({"action": "query", "list": "categorymembers", "cmtitle": f"Category:{category}",
+                         "cmtype": "file", "cmlimit": 500, **cont})
+        titles += [m["title"] for m in r.get("query", {}).get("categorymembers", [])]
+        if "continue" not in r:
+            return titles
+        cont = r["continue"]
+        time.sleep(1)
+
+
+def commons_info(titles: list[str], width: int) -> dict[str, dict]:
+    out = {}
+    for i in range(0, len(titles), 50):
+        r = commons_api({"action": "query", "titles": "|".join(titles[i:i + 50]), "prop": "imageinfo",
+                         "iiprop": "url|size|extmetadata", "iiurlwidth": width})
+        for page in r.get("query", {}).get("pages", {}).values():
+            if page.get("imageinfo"):
+                out[page["title"]] = page["imageinfo"][0]
+        time.sleep(1)
+    return out
+
+
+def _strip_html(s) -> str | None:
+    return clean(re.sub(r"<[^>]+>", " ", html.unescape(s))) if s else None
+
+
+def fetch_commons_typography(limit: int) -> Iterator[dict]:
+    got = 0
+    for category, publisher, collection, date, keep in COMMONS_TYPE_CATEGORIES:
+        titles = sorted(t for t in commons_files(category)
+                        if not keep or re.search(keep, t.removeprefix("File:"), re.I))
+        titles = [t for t in titles if "(cropped)" not in t and " crop." not in t]
+        small, large = commons_info(titles, 400), commons_info(titles, 1200)
+        n = 0
+        for page_no, title in enumerate(titles, 1):
+            if page_no in COMMONS_SKIP_PAGES.get(category, ()):
+                continue
+            info, big = small.get(title), large.get(title)
+            if not info or not big:
+                continue
+            meta = info.get("extmetadata") or {}
+            lic = (meta.get("LicenseShortName") or {}).get("value", "")
+            if not _PD_LICENSES.search(lic):
+                continue  # only public domain / CC0 files
+            year, date_label = date or (first_year(_strip_html((meta.get("DateTimeOriginal") or {}).get("value"))), None)
+            if not year or year > 1930:
+                continue
+            date_label = date_label or str(year)
+            name = re.sub(r"\.(jpe?g|png|tiff?)$", "", title.removeprefix("File:"), flags=re.I)
+            name = re.sub(r"\s*\(\d{6,}\)$", "", name)  # trailing Flickr / library ids
+            desc = _strip_html((meta.get("ImageDescription") or {}).get("value"))
+            text = " ".join(filter(None, [name, desc]))
+            title_out = (f"{re.sub(r'\s*\(.*?\)$', '', category)} ({date_label}), p. {page_no}" if date and not keep
+                         else name if date else f"{name} ({date_label})")
+            page_m = re.search(r"p\. (\d+)$", title_out) or re.search(r"(?:page|spread) (\d+)", title_out)
+            yield {
+                "book_id": f"commons:{publisher}|{year}",
+                "page_no": int(page_m.group(1)) if page_m else None,
+                "id": f"commons:{info['descriptionurl'].rsplit('/', 1)[-1]}"[:300],
+                "source": "commons",
+                "source_id": title.removeprefix("File:"),
+                "source_url": info["descriptionurl"],
+                "license": "CC0-1.0" if "cc0" in lic.lower() else "PDM-1.0",
+                # Book categories: files are pages, so title them by book and page.
+                "title": title_out,
+                "artist": publisher,
+                "date_text": date_label,
+                "year_start": year,
+                "medium": "type specimen book",
+                "collection": collection,
+                "classification": "typography",
+                # Drop the tracking parameters Wikimedia adds to thumbnail URLs.
+                "thumb_url": (info.get("thumburl") or info["url"]).split("?")[0],
+                "image_url": (big.get("thumburl") or info["url"]).split("?")[0],
+                "colors": None,
+                "description": (desc or "")[:2000] or None,
+                "type_classes": type_classes(text),
+            }
+            n += 1
+            got += 1
+            if got >= limit:
+                return
+        print(f"  {category[:60]}: {n} of {len(titles)} files")
+
+
+# --------------------------------------------------------------------------- sinks
+
+
+class SupabaseSink:
+    def __init__(self, url: str, key: str, batch_size: int):
+        self.endpoint = f"{url.rstrip('/')}/rest/v1/items?on_conflict=id"
+        self.headers = {"apikey": key, "Prefer": "resolution=merge-duplicates,return=minimal"}
+        if not key.startswith("sb_"):  # legacy JWT keys also go in Authorization
+            self.headers["Authorization"] = f"Bearer {key}"
+        self.batch_size = batch_size
+        self.buf: list[dict] = []
+        self.written = 0
+
+    def add(self, item: dict) -> None:
+        self.buf.append(item)
+        if len(self.buf) >= self.batch_size:
+            self.flush()
+
+    def flush(self) -> None:
+        if not self.buf:
+            return
+        ts = now_iso()
+        for it in self.buf:
+            it["updated_at"] = ts
+        http("POST", self.endpoint, self.buf, headers=self.headers)
+        self.written += len(self.buf)
+        print(f"  upserted {self.written}")
+        self.buf = []
+
+
+class JsonlSink:
+    def __init__(self, path: str):
+        self.f = open(path, "w")
+        self.written = 0
+
+    def add(self, item: dict) -> None:
+        self.f.write(json.dumps(item, ensure_ascii=False) + "\n")
+        self.written += 1
+
+    def flush(self) -> None:
+        self.f.flush()
+
+
+# --------------------------------------------------------------------------- main
+
+FETCHERS = {
+    "nga": lambda limit, refresh: fetch_nga(limit, refresh),
+    "cma": lambda limit, refresh: fetch_cma(limit),
+    "wellcome": lambda limit, refresh: fetch_wellcome(limit),
+    "rijks": lambda limit, refresh: fetch_rijks(limit),
+    "loc": lambda limit, refresh: fetch_loc(limit),
+    "typography": lambda limit, refresh: fetch_typography(limit),
+    "loc_typography": lambda limit, refresh: fetch_loc_typography(limit),
+    "commons_typography": lambda limit, refresh: fetch_commons_typography(limit),
+}
+
+
+def main() -> int:
+    load_env(ROOT / ".env")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--limit", type=int, default=int(os.environ.get("IMPORT_LIMIT", 2000)),
+                    help="max items per museum (default 2000, env IMPORT_LIMIT)")
+    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography")
+    ap.add_argument("--refresh", action="store_true", help="re-download cached NGA data files")
+    ap.add_argument("--batch", type=int, default=500, help="upsert batch size")
+    ap.add_argument("--dry-run", metavar="FILE", help="write JSONL to FILE instead of Supabase")
+    args = ap.parse_args()
+
+    if args.dry_run:
+        sink = JsonlSink(args.dry_run)
+    else:
+        url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        if not url or not key:
+            print("Missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY (set them in .env) "
+                  "or use --dry-run FILE.", file=sys.stderr)
+            return 1
+        sink = SupabaseSink(url, key, args.batch)
+
+    for src in [s.strip() for s in args.sources.split(",") if s.strip()]:
+        if src not in FETCHERS:
+            print(f"Unknown source {src!r}", file=sys.stderr)
+            return 1
+        print(f"[{src}] fetching up to {args.limit} items…")
+        start, n = time.time(), 0
+        for item in FETCHERS[src](args.limit, args.refresh):
+            sink.add(item)
+            n += 1
+        sink.flush()
+        print(f"[{src}] {n} items in {time.time() - start:.0f}s")
+
+    print(f"Done. {sink.written} items written.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

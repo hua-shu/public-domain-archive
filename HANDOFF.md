@@ -1,0 +1,337 @@
+# Handoff: where the work stopped (2026-12-03)
+
+Read this first when picking the project back up. **The latest status is in "Session 4" at the end of this file.** The sections in between are history.
+
+## Done and live
+
+- Migrations 001–012 are applied in Supabase (011 art movements, 012 painting colors; both run from the dashboard SQL Editor on 2026-12-03). Migration 010 added book grouping: the `book_id` and `page_no` columns, plus the `book` filter and the `page` sort.
+- Sources: Library of Congress specimen books and Wikimedia Commons are imported.
+- Site features:
+  - "From this book" strip.
+  - Favorites, renamed from "Saved". Pressing Save shows the message "Saved to your Favorites" with a link. Favorites live in browser localStorage under the key `pda.saved.v1`, and old `?section=saved` links still work.
+  - Notes, Download (zip) and Copy.
+- Web assets are at `?v=18`. Checked on localhost:8000 but **not deployed** to Netlify. Download through the Netlify image CDN is still untested.
+
+## Library of Congress cleanup (history; finished in Session 4)
+
+**Problem.** During the LoC import, tile.loc.gov rate-limited us (HTTP 429). So the blank-page check never ran: the ink-score caches were empty, and unscored pages count as "keep". The 11,162 live `loc:type/...` pages therefore still include:
+
+1. **Blank pages:** many of them, including backs of leaves where only show-through from the other side is visible.
+2. **Covers and endpapers:** usually the first and last pages of each book.
+3. **Equipment ads:** presses, tools and machinery.
+4. **Prose pages:** prefaces, indexes, price lists and instructions.
+
+**Decisions made with the user:**
+
+- Keep only pages that **show typography or fonts**:
+  - display specimens
+  - text specimens (paragraphs set to show a face, usually labelled with its name or size)
+  - ornaments, borders, rules and initials
+- Remove:
+  - blank pages
+  - plain covers, flyleaves, bookplates and endpapers (marbled ones too)
+  - equipment pages
+  - prose pages that don't show off a face
+- Keep a cover only if its typography is prominent or it's aesthetically striking. Examples: the "Types of the Job Room" gilt cover (06006853), the "Specimen Book of Type Styles" label (16004767) and the Russian title cover (64051497).
+- **Decided 2026-12-02: remove pictorial stock cuts** (eagles, ships, animals, seals, emblems, society badges, buildings, scenes).
+  - **Keep** typographic ornaments: borders, corners, fleurons and vignettes (for example Fournier 06018136), rules and brass-rule shapes, frames, dingbats and initials. A mixed page stays if it's mostly ornament.
+  - **Cut sections in finished books are removed** (`deleted_cuts_1.json`, 215 pages):
+    - 01026424 pp. 305–447
+    - 06006853 pp. 95–141
+    - 09024437 pp. 158–289, except type and frame pages
+    - 10003444 pp. 189–219
+    - 09031566 pp. 560–591
+    - 09024486 pp. 291–294
+  - **For the other books**, look for cut sections with `range_sheet.py out.jpg <item>_<vol>:<from>-<to> ...`. The classification pass marks any scattered cut page "remove".
+
+**Tooling** lives in `importer/review/`. The scripts read files next to themselves; run them with `python3 -I <script>` from that folder.
+
+| File | What it is |
+|---|---|
+| `loc_live_ids.json` | All live LoC type page ids, grouped by book (`loc:type/<item>/<vol>`) |
+| `dry_loc.jsonl` | LoC rows with `thumb_url` (IIIF service = everything before `/full/`) |
+| `loc_ink.py` | Ink-scores every page **one request at a time**: 0.4s pause, backs off on 429. Writes scores to `importer/.cache/ia/loc_<item>_<vol>_ink2.json`, keyed by leaf = `sp - 1`. Saves each 200px image to `loc_thumbs200/`. Re-running skips pages already scored. At the end it writes `loc_blank_ids.json` (score < 0.05). |
+| `loc_calibrate.txt` | Pages checked by eye as blank vs lightly printed. Use them to check or tune the 0.05 threshold before deleting. Heavy show-through pages (book 78311239) may score above 0.05. |
+| `loc_text/` | OCR text per volume, keyed by `sp`. Six books have no OCR: 13021009, 41030868, 67047794, ltf89008894, rbpe.04602000, unk83007128. |
+| `loc_equip.py` → `loc_equip_cands.json` | 232 pages whose OCR matches 2+ equipment words. **Many are false positives:** check each by eye before deleting. |
+| `loc_review.py` | Built the 24-pages-per-book sample sheets (they were in the temporary scratchpad and may be gone; rebuild if needed). |
+
+**State when stopped.** `loc_ink.py` was running in the background. It had finished 1 of 47 books (450 pages, 246 below 0.05). If it's no longer running, start it again from `importer/review/`; it resumes where it left off. Its images will then go to `importer/review/loc_thumbs200/`.
+
+**Known by eye** (all page numbers are `sp`):
+
+- `ltf89008894` (1892 Russian price list): about pp. 14–62 are presses and tools; remove them. Pp. 67 onward are ornaments and type; keep them.
+- `09024486` (1894): about pp. 309–363 are equipment (binder, stereotyping outfit).
+
+**Blank rule, checked and in use (later the same evening):**
+
+- **What I checked:** on book 01026424, 58 of 60 random pages with ink < 0.05 were truly blank or a cover. The other 2 (pp. 105 and 121) were real pages of small, dense text that scored 0 at 200px.
+- **The rule:** a page is blank only if **ink < 0.05 AND its OCR text is noise**. `importer/review/loc_blanks.py` applies this rule.
+- **Book 01026424 is done:** 189 blank pages deleted, ids in `importer/review/deleted_blank_01026424.json`. Its remaining 57 pages with ink 0 but real OCR text were kept and still need a look by eye (some are show-through pages that the OCR read).
+- **Books without OCR** need a visual check; the script skips them.
+- **The ink job copies:** the running ink job wrote its images to the scratchpad copy of the scripts, not to `importer/review/`. If the scratchpad is gone, re-run `loc_ink.py` from `importer/review/`.
+
+- **Done for `ltf89008894` (Russian price list):** checked every page by eye from full sheets. Deleted 66 pages: pp. 3–8, 10–29 except 30 and 31, 32–64, and 120–126. These were blanks, intro, tools, machines, marbled paper samples, the price table and the index. Kept: p. 9 (typographic title), pp. 30–31 and pp. 65–119. Ids are in `importer/review/deleted_nonspecimen_ltf89008894.json`. Its ink-based blank check is no longer needed.
+
+- **Done for `02018918` vol. 1 (Bodoni *Manuale*):** checked all 52 flagged pages by eye; all were blank backs of leaves or tissue guards. Deleted with `loc_blanks.py --delete`. This book still has many more blank backs whose OCR misread the bleed-through as text; catch those in the visual pass.
+- **Done for `09024486` (1894 catalogue):** checked pp. 286–378 by eye. Deleted pp. 295–378 (57 pages: equipment, index, blanks). Kept pp. 286–294 (ornaments, initials, alphabet, calendar figures, stock cuts). Ids are in `deleted_nonspecimen_09024486.json`. Its blank check via `loc_blanks.py` still applies to the earlier pages.
+- **Blanks done for `02018918` vol. 2 (136 pages) and `06006853` (48 pages):** all checked by eye on one sheet.
+
+### Session 2 (2026-12-02, about 11:30 PM): progress
+
+**Total deleted: 1,360 pages** (including 215 stock cuts). Every id is in `importer/review/deleted_*.json`. Count them with `cat deleted_*.json`.
+
+- **Blanks:** done for every book that was fully scored at the time (16 books, plus 13021009 by eye). Each batch was checked by eye on a sheet made with `blank_sheet.py out.jpg <item>_<vol> ...`. Pages that looked faintly printed are in `held_blank.json`, which `loc_blanks.py` skips. Check those at full size later.
+- **Covers and endpapers:** done for the 15 books listed in `edges_reviewed.json`; the deleted ids are in `deleted_edges_1.json`. Make the sheet for the next books with `edge_sheet.py out.jpg 4` (it skips books already reviewed). After deciding, add the books to `edges_reviewed.json`.
+- **Equipment:** done for the candidates in finished books (`deleted_equipment_1.json`), mainly *Compact Specimens* (09031566) pp. 592–647, plus a few pages in 13010564, 16004767 and 23008855. Most OCR candidates were false alarms. For the remaining books, sheet their candidates and look at any catalogue section at the back.
+- **No-OCR books:** 13021009 is done (131 blank). 41030868, unk83007128 and the rest of 67047794 are waiting on ink scores; for these, check every ink < 0.05 page on a sheet.
+- **Ink scoring** (scratchpad copy of `loc_ink.py`) was still running at 11:30 PM, about 6,000 of 11,162 pages done. When it finishes, repeat: `loc_blanks.py` dry run → `blank_sheet.py` → check → `loc_blanks.py --delete` → `edge_sheet.py` → equipment sheet.
+- Prose, index and contents pages are left for the classification pass.
+
+### Session 2, continued (about 11:45 PM)
+
+**Total deleted: 1,422 pages.**
+
+- **Covers and endpapers:** also done for 06018136 vol. 2, 13021009 and 23008855 (`deleted_edges_2.json`).
+- **Held-back pages reviewed** (`deleted_held_1.json`):
+  - 37 show-through pages in 01026424, plus 11 pages in 10003444 and 21003580.
+  - The 18 real text-specimen pages in 01026424 were kept.
+  - `held_blank.json` now lists only pages to **keep**, which `loc_blanks.py` skips.
+- **Books with zero blanks** get an empty `deleted_blank_<item>.json`, so `edge_sheet.py` includes them.
+- **Mobile fixes** (web assets `?v=19`):
+  - The detail panel was 696 px wide on phones; the single grid column is now `minmax(0, 1fr)`.
+  - Favorites on phones no longer leaves an empty row where the search box was.
+- **Netlify: the user said not to deploy yet** (2026-12-02). There's no deploy link on this machine (no CLI, no `.netlify/`, not a git repo). Wait until they ask, then ask how the site should be hosted.
+- **Total deleted so far:** 548 pages. Books whose blanks are done have a `deleted_blank_*.json` file; `loc_blanks.py` skips them.
+
+**Next steps:**
+
+1. Let ink scoring finish. Then run `python3 -I loc_blanks.py` (dry run) and spot-check a sheet of its picks for 2–3 more books. Then run it with `--delete`.
+2. Make sheets of each book's first and last ~5 pages, and decide on covers and endpapers.
+3. Make sheets of the equipment candidates (the Russian price list is already done), then decide which pages go.
+4. Delete the confirmed ids from `items`. Delete in id batches with the service role key from `.env`, and record the deleted ids in a file.
+5. Tell the user the LoC review is done. They asked to be told when both jobs are done; the Commons import already is.
+
+## After that: classify the unclassified pages
+
+- **The numbers:** about 16,900 typography pages have empty `type_classes` (LoC 8,088, IA 8,042, Commons 739), before the cleanup above.
+- **The plan the user agreed to:**
+  - Do it **within the user's Claude plan**, with no API key and no API billing.
+  - Build contact sheets of about 12 pages each, large enough to read the type, with each page labelled by id.
+  - Claude looks at each sheet, optionally with cheaper Haiku subagents and samples checked by hand, and records for each page:
+    - its **kind**: display specimen / text specimen / ornament / remove (remove covers blank pages, prose, equipment and **pictorial stock cuts**)
+    - its **class**, for the main face: blackletter, oldstyle, transitional, modern, slab, grotesque, geometric, humanist, engraved, script, display, ornament
+  - Delete the "remove" pages.
+  - Only fill classes where `type_classes` is empty. Never overwrite classes derived from the text.
+- **Start with a trial:** about 10 sheets (120 pages), so the user can judge the accuracy and how much usage it takes before running the rest, ideally just after a usage reset.
+
+## Housekeeping
+
+- Background processes from the earlier session (they die when the session ends): `python3 -m http.server -d web 8000` and an old mock database `node server.mjs` that is no longer needed.
+- `.env` holds the Supabase credentials. Never commit it, and never expose the service role key.
+
+### Session 3 (2026-12-03, just after midnight): classification trial written
+
+- **Trial done and approved by the user:** 120 random unclassified pages from the cleaned books. The judgments are in `importer/review/trial/results.json` and `trial/review.md`; the sheets are `trial/sheet01–10.jpg`, plus `trial/unsure.jpg` for the 12 uncertain calls.
+- **Written with `trial/apply.py --go`:** classes set on 84 pages (only where `type_classes` was empty), and 36 "remove" pages deleted (`deleted_trial_remove.json`). **Total deleted: 1,458.**
+- **New class `other`:** for non-Latin and other pages that fit no class (for example the Bengali and Zulu text pages), and for music type. The site has an "Other" chip (`web/index.html`, `TYPE_CLASS_LABELS` in `web/app.js`); assets are now `?v=20`.
+- **User decisions from the review:** the Linotype "Tariff characters" page stays (transitional, Century-style). Typographic title pages stay as display. Prose and preface pages go, even when set in a good face.
+- **The sheet labels sit under each page**, which confused the reading. Next sheets should put the number above the page, as `unsure_sheet.py` (in the scratchpad) did.
+- **Cost:** one image read plus one short command per 12 pages. About 2,700 unclassified pages remain in the cleaned books, roughly 230 sheets.
+
+### Session 3, continued (about 12:30 AM)
+
+- **Ink scoring** was at about 7,500 of 11,162 pages, still running (scratchpad copy).
+- **Cleaned 5 more books** (23009649, 23010825, 23017391, 24025344, 26017331): 66 blanks, 22 covers/endpapers (`deleted_edges_3.json`), book 23009649's prose back matter pp. 384–471 (78 pages: bookmaking, paper tables, copyright, glossary, index), and one equipment ad (24025344 p. 146). **Total deleted: 1,625.**
+- Kept, by judgment: typographic title pages 23017391 p. 7 and 24025344 p. 5, and the Rouse Rotary Miterer ad (24025344 p. 144) for its rule-frame composition. The equipment candidates in 23009649 were false alarms (sample book pages).
+- **New helper `delete_ids.py`:** write a `deleted_<name>.json` list first, then run `python3 -I delete_ids.py deleted_<name>.json`. It skips ids already recorded in other deleted files.
+
+### Session 3, continued (about 1 AM): show-through sweep
+
+**Total deleted: 2,377.**
+
+- **Oratio Dominica (41030868), no OCR:** 12 blanks, plus 162 pages in `deleted_nonspecimen_41030868.json`. Every even page is an empty red frame showing only the print from the other side, apart from 7 even pages that carry prayers. Also deleted: the index, part titles and half-title.
+- **Linotype border book (23010825):** 19 back pages deleted (indexes, price lists, back cover).
+- **The whole-page ink score misses show-through on books photographed open,** because the dark book edges add ink. New `center_blanks.py` scores only the page centre and caches results in `center_scores.json`.
+  - Run with no arguments for counts. Run `center_blanks.py out.jpg <item>_<vol>` for a sheet.
+  - **Check every sheet by eye.** On books photographed flat, two-column, landscape and light-ink pages also score 0 in the centre.
+  - Deleted with it: Manuale vol. 1 (212) and vol. 2 (141), 26017331 (138), plus 61 and 7 more picked by eye from mixed sheets (`deleted_showthrough_*.json`).
+- `faint_check.py` (dark-pixel test) is not reliable: it fails on books printed in light grey.
+- **Site:** the "Other" class button is checked in the browser on localhost and works (4 pages).
+- **Ink scoring** was at about 8,000 of 11,162 pages.
+
+## Session 4 (2026-12-03, daytime): first classification round done, all LoC books cleaned
+
+**Status:** every LoC book is cleaned. The first classification queue (2,868 pages) is fully classified and written. A second queue of **1,539 pages** from the newly cleaned books is waiting. **Total deleted: 4,057** (all ids are in `importer/review/deleted_*.json`).
+
+### Classification workflow (in `importer/review/classify/`)
+
+- **`fetch.py`:** builds `queue.json` with the unclassified pages of every book listed in `../edges_reviewed.json`. Pages are numbered globally from 1, in book and page order.
+  - The first queue is saved as `queue_round1.json`. The numbers in older notes and sheets refer to that file.
+- **`sheet.py N ...`:** builds `sheets/sNNN.jpg`, with 12 pages per sheet (sheet N covers items 12(N−1)+1 to 12N) and the number in a bar above each page. Run it in the background; it takes about a minute per sheet.
+- **`spot.py out.jpg n ...`:** a sheet of any items you choose. **`spotwide.py`:** the same, 2 across, for landscape books.
+- **`judge.py n:kind[:class] ...`:** records judgments by page id in `results.json`. The kinds are display, text, ornament and remove.
+  - In zsh, wrap calls built from a variable in `bash -c "..."`, because zsh does not split the words.
+- **`apply.py`:** fills empty `type_classes` only, deletes "remove" pages, appends them to `deleted_classify_remove.json` and tracks progress in `applied.json`. Run it after every few sheets.
+- **Rules scripts for uniform books with OCR:**
+  - `linotype1915_rules.py` (16004767).
+  - `little1923_rules.py` (23009649).
+  - `manuale1_rules.py` (the Bodoni *Manuale*).
+  - Each reads `../loc_text/<item>_<vol>.json` and writes through `judge.py`.
+
+### Class conventions used
+
+| Typeface or page type | Class |
+|---|---|
+| Fat face, Didone, Bodoni, Century, Didot (1805 Imprimerie impériale) | modern |
+| Antique, Clarendon, Ionic, Typewriter, Egyptian | slab |
+| Gothic, Doric, Uniline, Caption | grotesque |
+| Caslon, Cheltenham, Goudy, Cloister, Garamond, Kennerley, Forum, Elzevir | oldstyle |
+| Fournier, Ibarra (Madrid 1799) | transitional |
+| Non-Latin scripts, signs, music, character tables (the user said: keep the 1915 Linotype tables as Other) | other |
+| Fraktur | blackletter |
+| Victorian novelty faces | display:other |
+
+- **Typographic ads and job pages:** text or display, classed by their face.
+- **Display or text:** size 18 pt and up is display.
+- **Earlier user calls:** 69 and 107 go to other, 116 is transitional, 98 is display:modern. These numbers are from `queue_round1.json`.
+
+### Cleanup of the last 21 books (this session)
+
+- **Blank pages:** 524 deleted with `loc_blanks.py --delete`, after checks by eye on `blank_sheet.py` sheets.
+- **Show-through:** 731 deleted with the centre score (`center_blanks.py`).
+  - Records: `deleted_showthrough_4a.json`, `4b.json`, `4c.json` and `deleted_showthrough_67047794.json`.
+  - In 64051497, 67047798, 65059804, 78311239 and 67047794, nearly every back of a leaf is show-through.
+  - The centre score is also 0 on dense real text (42046772) and on some big black display letters (78311239 pp. 87–93, 65058729 pp. 214–221). Those pages were kept. **Always check by eye.**
+- **Edges:** 30 deleted (marbled endpapers, bookplates, flyleaves, a photo frontispiece, a chart). Records: `deleted_edges_4.json` and `deleted_edges_5.json`.
+- **Equipment and other non-specimen pages:** 4 deleted (price lists, a prose ad, pictorial cuts). Record: `deleted_equipment_4.json`.
+  - The ca27000223 candidates were Monotype specimens, so they were kept.
+- **67047794 had no 200px thumbs.** They are now fetched into the scratchpad `loc_thumbs200/`.
+- **Every LoC book is now in `edges_reviewed.json`.** Prose and index pages still in the queue are removed during classification.
+
+### Next
+
+1. Classify the 1,539 pages in `classify/queue.json`, about 129 sheets. Use rules scripts where a book is uniform and has OCR.
+2. Then the IA (about 8,000) and Commons (about 740) unclassified pages. They need their own fetch step.
+3. **Netlify:** still on hold until the user asks.
+
+### Session 4, later: LoC classification finished (2026-12-03)
+- Round 2 is done: all 1,539 queued pages are judged and applied. Re-running `classify/fetch.py` now returns 0 unclassified pages in the reviewed LoC books.
+- Totals in `classify/results.json` (rounds 1 and 2): 1,905 text, 1,277 display, 527 ornament, 698 removed.
+- Round-2 conventions: Cyrillic faces are classed by style, like Latin ones. Pictorial stock cuts are removed (Russian book, Boston 1832). Bookbinders' brass ornaments (Franz Mark 1892) are ornament. Plainchant and music are text:other. The job-work sample pages in Inland 1910 are display; its prose letters and notice were removed.
+- Next: classify the IA (~8,000) and Commons (~740) unclassified pages. Each needs its own fetch step, because `fetch.py` only reads the LoC books in `edges_reviewed.json`. Netlify deploy is still on hold.
+- After classification, I cross-checked the ink scores for all live LoC pages and looked at the 90 near-blank pages nobody had checked by eye. Most are faint text specimens and stay. Deleted 35 pages (approved by the user): the 09031566 price list and front matter, the 21015500 p. 31 divider and the unk83018990 p. 2 dealer list. Ids are in `importer/review/deleted_pricelist_5.json`.
+- LoC ink scoring finished on 2026-12-03 at about 1:20 AM. The only unscored LoC page is single-sheet `rbpe.04602000`.
+
+### Session 4, later: IA and Commons cleaning before classification (2026-12-03)
+- **Commons and leftover IA ink scores:** done with `importer/review/other_ink.py` (817 pages, scores in `other_ink_scores.json`). The 21 pages under 0.05 are mostly faint printed pages or lettered covers, so they were kept.
+- **IA blanks:** 13 deleted. Record: `deleted_blank_ia_1.json`.
+- **IA edges:** reviewed the first and last 5 pages of all 55 IA books, with sheets of 5 books each. Deleted 330 pages: covers without designs, endpapers, bookplates, library cards, digitizing notices, prose, price lists, indexes, equipment ads and pictorial cuts. The picks by book are in `ia_edge_picks.json`, and the ids are in `deleted_edges_ia_1.json`.
+  - Kept: covers with typographic designs, title pages and specimen pages.
+  - Mixed sheets of vignettes and stock cuts inside the books were left for classification.
+- **IA thumbnails and scores:** `ia_thumbs.py` is running. It writes a 200px thumbnail of every live IA page (16,767 pages) to `ia_thumbs200/`, and `[ink, centre]` scores to `ia_scores.json`. It is safe to re-run.
+- **IA non-specimen sections:** `ia_section_cands.json` lists 985 candidate pages in 36 books. They were picked from OCR: over 150 words and many `$` signs or trade words. Many will be specimen pages that print prices, so check every candidate by eye.
+- **Next:**
+  1. When the thumbnails are done, run the show-through pass (centre score under 5, checked by eye).
+  2. Review the section candidates on sheets.
+  3. Classify Commons, then IA. `fetch.py` needs a source option for this.
+- **IA cleaning finished (2026-12-03).** All 16,767 IA pages have thumbnails and scores (`ia_scores.json`, plus edge energy in `ia_edge_scores.json`). 14,917 IA pages are now live.
+  - **Show-through and blanks: 194 deleted** (`deleted_showthrough_ia_1.json`). The centre score alone flags dense text, so pages were narrowed by edge energy, the mean of PIL FIND_EDGES on the cropped 200px thumb. Show-through and blank pages score under 18, and text scores 30 or more. Every page was checked by eye. 161 of them were in specimensofprint00geor.
+  - **Placeholders and dividers: 79 deleted** (`deleted_dividers_ia_1.json`). This is 37 "Missing Page" images in cu31924014559730, plus the "Part" divider leaves of the Desk Books and other section dividers.
+  - **Non-specimen sections: 1,234 deleted** (`deleted_sections_ia_1.json` with 835, `deleted_sections_ia_2.json` with 399). Every page was checked on sheets. The 835 were OCR candidates. The 399 were picture-only equipment pages inside the deleted runs, and a second pass found no more.
+  - **Kept within those sections:** character charts (accents, fractions, signs, time-table and point-set figures), brass rule, dash and circle specimens, music type, Cheltenham calendars, typographic job ads, typewriter-face letters and newspaper-heading text specimens.
+  - **Next:** classify Commons, then IA. `fetch.py` needs a source option, and the 200px IA thumbnails are already in `ia_thumbs200/`.
+
+### Session 4, later: Commons classification finished (2026-12-03)
+- All 739 unclassified Commons pages were judged on 47 sheets of 16 (`classify/sheets/`; the queue is saved as `classify/queue_commons.json`). Supabase was updated: 689 classified and 50 removed. A re-check finds 0 unclassified Commons pages.
+  - Totals: 295 display, 192 text, 202 ornament, 50 removed.
+  - Removed: pictorial stock-cut pages (Kurjer Warszawski 1882 trade cuts, Związkowa 1896 coats of arms, medals and saints, the 1828 and 1841 vignettes), blank and divider leaves, a notes page, a price table and two ready-reckoner tables.
+- `classify/sheet.py` now takes `PDA_PER=16` for 16-page sheets. For non-IIIF sources it uses the stored `thumb_url` (Wikimedia 500px).
+- The round-2 LoC queue and sheets were moved to `queue_round2_loc.json` and `sheets_round2_loc/`.
+- Conventions: Cyrillic and Polish faces are classed by style. Greek, figures, maths signs and accents are text:other. Initials with ornamental grounds are ornament. Rule, brace and border pages are ornament.
+- **Next:** classify the IA pages (about 8,000 unclassified among the 14,917 live), book by book.
+
+### Session 4, later: IA classification finished (2026-12-03)
+- All 6,585 unclassified IA pages were judged (`classify/queue.json`, also saved as `classify/queue_ia.json`, in book and leaf order). Totals: 3,039 display, 1,384 text, 781 ornament, 1,381 removed.
+- **Workflow: `classify/ia_fast.py`.** It uses the local 200px thumbnails in `importer/review/ia_thumbs200/`, so nothing is fetched.
+  - `guess` writes `classify/ia_guess.json`: a kind:class guess for each page from the OCR face names. `FRANKLIN TYPE FOUNDRY` and `ALLISON & SMITH` are stripped first, so those books don't all guess as grotesque.
+  - `sheet K` builds `classify/fast/fKKK.jpg`: 30 pages per sheet, labelled with the guess and an OCR snippet.
+  - `accept K n:kind[:class] …` records the sheet through `judge.py` with overrides. It refuses a sheet that still has `?` guesses.
+- Writes to Supabase went through `classify/apply.py`: the first batch is in `classify/apply_ia_1.log` and the rest in `classify/apply_ia_2.log`. Removed pages go to `deleted_classify_remove.json`.
+- Conventions:
+  - Wood type is display:other, unless the style is clear.
+  - Character charts, signs, Greek, Hebrew, Armenian, music, calendars and logotype calendars are text:other.
+  - Borders, rules, brass circles, dashes, index hands and combination ornaments are ornament.
+  - Removed: stock picture cuts (people, animals, ships, emblems, society badges, seals), equipment and supplies pages, price lists, indexes, plain covers, part dividers and imposition diagrams.
+  - In `specimensofpri`, the history-of-printing pages set as body-type samples were kept as text:modern, even where they carry woodcut facsimiles.
+- **Next:** check that no unclassified IA pages remain. Netlify deploy is still on hold.
+
+### `images` class for pictorial pages (decided 2026-12-03; IA, LoC, Commons and web all done 2026-12-03)
+- Keep pictorial pages under a new `type_classes` value, `images`, instead of deleting them. They show only when the Images filter is on, never in the default browse.
+- **Goes in `images`:** stock cuts and vignettes, emblems, seals and society badges, woodcut copies of early printed pages, and small decorative pictures that aren't ornament.
+- **Still removed:** equipment and supply ads, price lists, indexes, plain covers and endpapers, dividers, blank and show-through pages, and prose.
+- **Restoring deleted pages:** the deletion records (`importer/review/deleted_*.json`, `deleted_classify_remove.json`) hold page ids only, not full rows, and don't say why a page was removed.
+  1. Review the removed pages on sheets and pick out the pictures.
+  2. Rebuild their rows and re-insert them with `type_classes = ['images']`.
+- **IA first:** rows can be rebuilt from book id and leaf (IIIF URL), and the thumbnails are in `ia_thumbs200/`. That covers about 1,381 removals from classification plus the section deletions (835 + 399), many of which are cuts.
+- **Then LoC (~700) and Commons (50):** each needs its own row-rebuild step.
+- **Web:** add the Images option to the filter in `web/app.js` (`TYPE_CLASS_LABELS`), and exclude `images` from the default query.
+
+### Resume here (2026-12-03, end of session 4)
+1. **Final IA write: done.** The log `importer/review/classify/apply_ia_2.log` reports 1,763 classified and 1,078 deleted.
+2. **Verify: done (2026-12-03, after the usage reset).** All 55 IA books were checked one at a time. They hold 13,536 live pages, and 0 are unclassified. Cleaning and classification are now complete for every source: LoC, Commons and IA.
+3. **`images` class, IA part: done (2026-12-03).**
+   - Reviewed all 2,615 removed IA pages (classification removals plus the section deletions) on 55 sheets with `importer/review/classify/images_review.py`.
+   - Picked 760 pictorial pages: stock cuts, silhouettes, emblems, seals, flags, portraits, medals and woodcut facsimiles. Picks are in `classify/images_picks.json`, keyed by sheet.
+   - Left out: equipment, price lists, indexes, covers and section titles, foundry building photos, and type-in-use adverts.
+   - `classify/images_restore.py dry|insert` rebuilt the rows from IA metadata and the IIIF manifest, with `type_classes=['images']` and no typeface in the title. The rebuilt rows are in `classify/images_rows.jsonl`.
+   - It upserted 760 rows (ids in `classify/images_restored.json`). Spot checks matched the reviewed thumbnails.
+   - Web: `images` was added to `TYPE_CLASS_LABELS` along with an Images chip in `index.html`. With no chip selected, `app.js` sends every class except `images` (`DEFAULT_TYPE_CLASSES`). The RPC filter matches any overlap, so no migration was needed.
+   - Checked: book `cu31924032183760` shows 421 pages by default and 93 with Images on, out of 514 in all.
+   - Side effect: a typography row with an empty `type_classes` would now be hidden by default. None exist today.
+4. **`images` class, LoC part: done (2026-12-03).**
+   - Candidates: the LoC ids in `deleted_classify_remove`, `deleted_cuts_1`, `deleted_trial_remove` and `deleted_held_1` that have a row in `dry_loc.jsonl`. That is 993 pages (`classify/loc_images_cands.json`).
+   - `classify/loc_images_thumbs.py` fetched 200px thumbnails one at a time into `loc_thumbs200/`. Reviewed them on 21 sheets with `classify/loc_images_review.py`.
+   - Picked 424 pages (`classify/loc_images_picks.json`). Most are stock-cut plates from 64051497 (100), 78311239 (88), 01026424 (74) and 09024437 (62), plus seals from 21003580 and ca27000223, and ornament plates from 49036655.
+   - `classify/loc_images_restore.py dry|insert` took page fields from `dry_loc.jsonl` and book fields (license, artist, date, collection, title label) from a live page in the same book. It upserted 424 rows (`classify/loc_images_rows.jsonl`, ids in `classify/loc_images_restored.json`). None of the ids were live before.
+   - Checked: 424 LoC plus 760 IA gives 1,184 live `images` rows, and the site shows 1,184 works with the Images chip on.
+5. **`images` class, Commons part: done (2026-12-03).**
+   - Reviewed the 50 removed Commons pages on one sheet (`classify/commons_images_sheet.py`, thumbnails from `other_thumbs200/`). Picked 34 vignette and stock-cut plates (`classify/commons_images_picks.json`): 1841 Drukarnia Uniwersytecka 6, 1882 Kurjer Warszawski 17, 1896 Związkowa 8, 1828 Bank Polski 2, 1884 Anczyc 1.
+   - `classify/commons_images_restore.py dry|insert` reran `fetch_commons_typography` over just those 6 categories, so page numbers match the live rows. It kept the picks with `type_classes=['images']` and upserted 34 rows (`classify/commons_images_rows.jsonl`). Titles, license and book ids match live pages from the same books.
+   - Totals: 1,218 live `images` rows (IA 760, LoC 424, Commons 34).
+6. **Next:** the `images` class is finished for all sources. Netlify deploy is still on hold until the user says so.
+
+### Art movements for the art collections (done 2026-12-03)
+- **Approach (user chose Wikidata):** no art source records a movement, so works are tagged by their artist's Wikidata movements (P135). Anonymous, workshop-only and culture-only credits ("Japan, Edo period") stay untagged; nothing is guessed from date or place.
+- **Scripts** in `importer/movements/`, run from `importer/`:
+  1. `collect.py`: all 150,393 art rows (id, source, artist, year) into `art_rows.jsonl`.
+  2. `wd_pull.py`: 24,861 Wikidata people with a movement, plus their names, aliases and life years (`wd_people.json`, `wd_movements.json`). Query results are cached in `wd_cache/`. The query service was limited to one request a minute, so the script waits 65 s between queries.
+  3. `match.py`: cleans artist strings (drops "after …", "attributed to", "workshop of" and similar; flips Wellcome "Last, First"; tries swapped word order for Japanese names) and matches them to Wikidata labels and aliases. When several people share a name, it keeps those whose life fits the works' median year, and skips names that are still ambiguous. Result: 2,107 artists matched, 12 skipped as ambiguous (`artist_matches.json`).
+  4. `groups.py`: 26 filter chips, each grouping fine-grained Wikidata movements (Gothic, Renaissance, Mannerism, Baroque, Dutch Golden Age, Rococo, Neoclassicism, Romanticism, Academic art, Realism, Barbizon, Hague School, Hudson River School, Pre-Raphaelites, Orientalism, Aestheticism, Impressionism, Post-Impressionism, Symbolism, Japonisme, Ukiyo-e, Art Nouveau, Ashcan School, Expressionism, Pictorialism, Modernism). Movements not listed there, such as architecture and music, are ignored.
+  5. `apply.py dry|write`: 28,199 rows tagged (`movement_rows.json`). `write` PATCHes `items.movements`, grouped by identical tag lists.
+- A random 45-artist spot check looked right. One known Wikidata oddity: Laura Alma-Tadema is tagged Dutch Golden Age.
+- **Migration `supabase/migrations/011_movements.sql`:** adds `items.movements text[]` with a GIN index, adds a `movements` filter to `search_items` (any overlap), and returns the column. Applied 2026-12-03 from the dashboard SQL Editor. The editor warns about "destructive operations" because of the `drop function` lines; confirm with Run query. The run takes about 30 s.
+- **Web (done):** Movement chip group in the Collections sidebar (hidden in Typography), `?movement=` in the URL, an active-filter pill, and a Movement line in the detail view. `app.js` only sends `movements` when a chip is on, so the site works before 011 is run.
+- **Written 2026-12-03:** `apply.py write` tagged all 28,199 rows; it retries the 500s a cold database gives. A 300-row sample read back exactly.
+- **Checked:** the RPC gives Impressionism 2,090, Baroque 4,001, Ukiyo-e 2,015 and Pictorialism 81. The site shows 2,090 works for `?movement=impressionism`, and the detail view's Movement line works (Lovis Corinth: Impressionism, Expressionism).
+- **Wikidata oddities seen:** Edward L. Loper (Index of American Design drawings) shows under Impressionism, and Laura Alma-Tadema under Dutch Golden Age. A per-artist override list in `groups.py` or `apply.py` could fix these if the user wants.
+- **After new art imports:** rerun `collect.py`, `match.py` and `apply.py write`. `wd_pull.py` only needs rerunning to pick up new Wikidata data; its queries are cached in `wd_cache/`, so delete that folder to fetch fresh data.
+- Netlify deploy is still on hold.
+
+### Color filter for paintings (done 2026-12-04)
+- **What users get:** in Collections, a Color group (always shown, with the note "Paintings only"; changed 2026-12-04 at the user's request) has 10 chips: Red, Orange, Yellow, Green, Blue, Pink & purple, Brown, Black, White & cream, Gray. Choosing several colors means all of them must be present. Results are sorted with the most of the chosen colors first (unless another sort or search words are used). The detail view shows a 5-color palette. `?color=` is kept in the URL. Choosing a color without the Painting chip still shows only paintings, because only paintings have color data.
+- **Data:** all 13,149 paintings were measured (2 Rijksmuseum images return 404). Images were read in memory from 128 px IIIF or Cleveland web images and never saved, per the "don't copy images" rule.
+  - `items.colors` = `{"shares": {color: fraction}, "palette": [[hex, fraction] x5]}`.
+  - `items.color_tags` = the colors that pass the thresholds.
+- **Scripts** (`importer/colors/`, run from `importer/`):
+  - `analyze.py`: two workers per museum; resumable. It writes `painting_colors.jsonl` with a compact HSL histogram per painting (hue 15°, 5 saturation and 6 lightness bands), so the rules can be retuned without fetching images again. A full run takes about 40 minutes; Rijksmuseum is the slowest server.
+  - `apply.py stats | preview OUT.html | write`: the naming rules (`name_of`) and per-color thresholds (`THRESH`) live here. `preview` builds a page of the strongest and weakest-passing paintings per color, with images loaded from the museums. `write` uses the `set_item_colors` RPC in 500-row batches.
+- **Tuning done after viewing previews:**
+  - Light warm tones (aged paper, silk, peach manuscripts) count as "white & cream", and muted warm tones as brown. Only saturated mid-tone warm colors count as orange or yellow.
+  - Olive tones count as green.
+  - Purple is too rare in this collection (22 paintings), so it is merged into "Pink & purple".
+- **Tag counts:** red 1,233, orange 530, yellow 304, green 1,331, blue 968, pink & purple 165, brown 6,295, black 1,900, white & cream 1,590, gray 1,048. About 750 paintings have no tag.
+- **Migration 012:** adds `color_tags` (GIN index), the `color_tags` filter (`@>`) and the share-based ordering in `search_items`, plus `set_item_colors(jsonb)`, which only `service_role` can call (checked: the public key gets permission denied).
+- **After new painting imports:** run `analyze.py` (it skips done ids), then `apply.py write`.
+- **Asset version:** `web/index.html` loads `styles.css`, `config.js`, `zip.js` and `app.js` with `?v=N` (now 22). Raise it whenever these files change, or browsers keep the old script; this happened once with the Color group.
+- **Color chips are swatch-only:** each chip shows just a round swatch; the color name sits in a visually hidden `.color-name` span (read by screen readers, shown as plain text if the stylesheet fails to load) and in the `title` tooltip. The selected chip gets an accent ring.

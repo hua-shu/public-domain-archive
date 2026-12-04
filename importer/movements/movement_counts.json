@@ -1,0 +1,1257 @@
+[
+{
+"qid": "Q10857409",
+"label": "realism",
+"rows": 3558
+},
+{
+"qid": "Q37853",
+"label": "Baroque",
+"rows": 3523
+},
+{
+"qid": "Q2455000",
+"label": "German Renaissance",
+"rows": 2238
+},
+{
+"qid": "Q37068",
+"label": "Romanticism",
+"rows": 2117
+},
+{
+"qid": "Q40415",
+"label": "Impressionism",
+"rows": 2068
+},
+{
+"qid": "Q164800",
+"label": "Symbolism",
+"rows": 1579
+},
+{
+"qid": "Q166713",
+"label": "Post-impressionism",
+"rows": 1377
+},
+{
+"qid": "Q122960",
+"label": "Rococo",
+"rows": 1353
+},
+{
+"qid": "Q2297646",
+"label": "Utagawa school",
+"rows": 1125
+},
+{
+"qid": "Q3656684",
+"label": "Kasei culture",
+"rows": 1018
+},
+{
+"qid": "Q256922",
+"label": "Aestheticism",
+"rows": 986
+},
+{
+"qid": "Q2352880",
+"label": "Dutch Golden Age painting",
+"rows": 895
+},
+{
+"qid": "Q80113",
+"label": "Expressionism",
+"rows": 875
+},
+{
+"qid": "Q14378",
+"label": "Neoclassicism",
+"rows": 853
+},
+{
+"qid": "Q131808",
+"label": "Mannerism",
+"rows": 756
+},
+{
+"qid": "Q42865",
+"label": "Orientalism",
+"rows": 748
+},
+{
+"qid": "Q185905",
+"label": "ukiyo-e",
+"rows": 741
+},
+{
+"qid": "Q724976",
+"label": "Ashcan School",
+"rows": 734
+},
+{
+"qid": "Q2642826",
+"label": "French Realism",
+"rows": 726
+},
+{
+"qid": "Q751880",
+"label": "Japonisme",
+"rows": 608
+},
+{
+"qid": "Q143357",
+"label": "Barbizon school",
+"rows": 563
+},
+{
+"qid": "Q1232633",
+"label": "Hague School",
+"rows": 504
+},
+{
+"qid": "Q382056",
+"label": "Pont-Aven School",
+"rows": 402
+},
+{
+"qid": "Q2405999",
+"label": "fairy painting",
+"rows": 380
+},
+{
+"qid": "Q4745527",
+"label": "American realism",
+"rows": 319
+},
+{
+"qid": "Q189458",
+"label": "academic art",
+"rows": 318
+},
+{
+"qid": "Q1362030",
+"label": "expressionism",
+"rows": 315
+},
+{
+"qid": "Q1192525",
+"label": "woodblock printing in Japan",
+"rows": 314
+},
+{
+"qid": "Q808561",
+"label": "Baroque painting",
+"rows": 306
+},
+{
+"qid": "Q4692",
+"label": "Renaissance",
+"rows": 305
+},
+{
+"qid": "Q943853",
+"label": "Hudson River school",
+"rows": 286
+},
+{
+"qid": "Q170292",
+"label": "Classicism",
+"rows": 261
+},
+{
+"qid": "Q503708",
+"label": "Les Nabis",
+"rows": 261
+},
+{
+"qid": "Q34636",
+"label": "Art Nouveau",
+"rows": 250
+},
+{
+"qid": "Q889525",
+"label": "cloisonnism",
+"rows": 246
+},
+{
+"qid": "Q848365",
+"label": "primitivism",
+"rows": 238
+},
+{
+"qid": "Q847847",
+"label": "synthetism",
+"rows": 236
+},
+{
+"qid": "Q107424419",
+"label": "English painting",
+"rows": 212
+},
+{
+"qid": "Q55995",
+"label": "Naturalism",
+"rows": 181
+},
+{
+"qid": "Q1994273",
+"label": "Flemish Baroque painting",
+"rows": 181
+},
+{
+"qid": "Q150091",
+"label": "Neo-impressionism",
+"rows": 137
+},
+{
+"qid": "Q38166",
+"label": "modern art",
+"rows": 132
+},
+{
+"qid": "Q184814",
+"label": "Pre-Raphaelite Brotherhood",
+"rows": 132
+},
+{
+"qid": "Q160218",
+"label": "New Objectivity",
+"rows": 131
+},
+{
+"qid": "Q2478178",
+"label": "Umbrian school",
+"rows": 113
+},
+{
+"qid": "Q1332178",
+"label": "Sienese school",
+"rows": 110
+},
+{
+"qid": "Q2614483",
+"label": "Pre-romanticism",
+"rows": 110
+},
+{
+"qid": "Q1404472",
+"label": "Italian Renaissance",
+"rows": 106
+},
+{
+"qid": "Q1628039",
+"label": "Utrecht Caravaggism",
+"rows": 105
+},
+{
+"qid": "Q867769",
+"label": "International Gothic",
+"rows": 104
+},
+{
+"qid": "Q3088366",
+"label": "Romantic painting",
+"rows": 102
+},
+{
+"qid": "Q610877",
+"label": "Northern Renaissance",
+"rows": 98
+},
+{
+"qid": "Q200034",
+"label": "pointillism",
+"rows": 90
+},
+{
+"qid": "Q851869",
+"label": "pictorialism",
+"rows": 73
+},
+{
+"qid": "Q1474884",
+"label": "High Renaissance",
+"rows": 72
+},
+{
+"qid": "Q330369",
+"label": "Arts and Crafts movement",
+"rows": 67
+},
+{
+"qid": "Q1683337",
+"label": "nishiki-e",
+"rows": 63
+},
+{
+"qid": "Q3066195",
+"label": "Torii school",
+"rows": 63
+},
+{
+"qid": "Q4752989",
+"label": "Ancients",
+"rows": 58
+},
+{
+"qid": "Q147516",
+"label": "magic realism",
+"rows": 58
+},
+{
+"qid": "Q829895",
+"label": "Harlem Renaissance",
+"rows": 56
+},
+{
+"qid": "Q1335478",
+"label": "Katsukawa school",
+"rows": 53
+},
+{
+"qid": "Q3578530",
+"label": "Veronese school",
+"rows": 49
+},
+{
+"qid": "Q1295040",
+"label": "Art Nouveau architecture",
+"rows": 48
+},
+{
+"qid": "Q595448",
+"label": "postmodern architecture",
+"rows": 48
+},
+{
+"qid": "Q443153",
+"label": "Early Netherlandish painting",
+"rows": 46
+},
+{
+"qid": "Q846094",
+"label": "Decadent movement",
+"rows": 44
+},
+{
+"qid": "Q8361",
+"label": "Baroque music",
+"rows": 42
+},
+{
+"qid": "Q42934",
+"label": "cubism",
+"rows": 41
+},
+{
+"qid": "Q46825",
+"label": "Gothic art",
+"rows": 39
+},
+{
+"qid": "Q610687",
+"label": "Venetian school",
+"rows": 38
+},
+{
+"qid": "Q3818926",
+"label": "Northern Mannerism",
+"rows": 38
+},
+{
+"qid": "Q11498107",
+"label": "Golden Age of Illustration",
+"rows": 36
+},
+{
+"qid": "Q1989975",
+"label": "Nihonga",
+"rows": 35
+},
+{
+"qid": "Q1159870",
+"label": "Luminism",
+"rows": 32
+},
+{
+"qid": "Q252645",
+"label": "Delft school",
+"rows": 30
+},
+{
+"qid": "Q252801",
+"label": "Kanō school",
+"rows": 30
+},
+{
+"qid": "Q574985",
+"label": "Macchiaioli",
+"rows": 27
+},
+{
+"qid": "Q1513688",
+"label": "Greek Revival architecture",
+"rows": 27
+},
+{
+"qid": "Q173782",
+"label": "Art Deco",
+"rows": 26
+},
+{
+"qid": "Q3272569",
+"label": "luminism",
+"rows": 26
+},
+{
+"qid": "Q1472236",
+"label": "Early Renaissance",
+"rows": 25
+},
+{
+"qid": "Q281108",
+"label": "naïve art",
+"rows": 23
+},
+{
+"qid": "Q3547879",
+"label": "uki-e",
+"rows": 23
+},
+{
+"qid": "Q11534039",
+"label": "hashira-e",
+"rows": 23
+},
+{
+"qid": "Q39427",
+"label": "surrealism",
+"rows": 22
+},
+{
+"qid": "Q3179819",
+"label": "Rimpa school",
+"rows": 22
+},
+{
+"qid": "Q478717",
+"label": "Amsterdam Impressionism",
+"rows": 22
+},
+{
+"qid": "Q558875",
+"label": "Wu School",
+"rows": 21
+},
+{
+"qid": "Q2632089",
+"label": "Dutch and Flemish Renaissance painting",
+"rows": 20
+},
+{
+"qid": "Q9730",
+"label": "classical music",
+"rows": 20
+},
+{
+"qid": "Q207103",
+"label": "Constructivism",
+"rows": 20
+},
+{
+"qid": "Q19953536",
+"label": "neo-Pompeian",
+"rows": 17
+},
+{
+"qid": "Q520750",
+"label": "fijnschilder",
+"rows": 17
+},
+{
+"qid": "Q154432",
+"label": "Biedermeier",
+"rows": 17
+},
+{
+"qid": "Q1125039",
+"label": "Post-romanticism",
+"rows": 17
+},
+{
+"qid": "Q1786363",
+"label": "Tonalism",
+"rows": 17
+},
+{
+"qid": "Q2928221",
+"label": "Nanga",
+"rows": 16
+},
+{
+"qid": "Q131221",
+"label": "Futurism",
+"rows": 15
+},
+{
+"qid": "Q273495",
+"label": "École de Nancy",
+"rows": 14
+},
+{
+"qid": "Q2477112",
+"label": "German Romanticism",
+"rows": 14
+},
+{
+"qid": "Q422681",
+"label": "Nazarene movement",
+"rows": 14
+},
+{
+"qid": "Q43012742",
+"label": "Verismo",
+"rows": 14
+},
+{
+"qid": "Q134147",
+"label": "pop art",
+"rows": 14
+},
+{
+"qid": "Q369418",
+"label": "hard-edge painting",
+"rows": 14
+},
+{
+"qid": "Q878985",
+"label": "modernism",
+"rows": 13
+},
+{
+"qid": "Q2141991",
+"label": "Norwich school of painters",
+"rows": 13
+},
+{
+"qid": "Q116843676",
+"label": "Xin'an School",
+"rows": 13
+},
+{
+"qid": "Q16191884",
+"label": "Neo-Grec",
+"rows": 12
+},
+{
+"qid": "Q208208",
+"label": "Vienna Secession",
+"rows": 12
+},
+{
+"qid": "Q430167",
+"label": "Spanish Renaissance",
+"rows": 12
+},
+{
+"qid": "Q3357314",
+"label": "Florentine School",
+"rows": 12
+},
+{
+"qid": "Q7784785",
+"label": "Third Bay Tradition",
+"rows": 12
+},
+{
+"qid": "Q1805902",
+"label": "Laren School",
+"rows": 12
+},
+{
+"qid": "Q11811815",
+"label": "New Sculpture",
+"rows": 11
+},
+{
+"qid": "Q1407578",
+"label": "School of Ferrara",
+"rows": 11
+},
+{
+"qid": "Q842183",
+"label": "shin-hanga",
+"rows": 10
+},
+{
+"qid": "Q1633309",
+"label": "Yōga",
+"rows": 10
+},
+{
+"qid": "Q11394770",
+"label": "Maruyama school",
+"rows": 10
+},
+{
+"qid": "Q62506",
+"label": "Caravaggisti",
+"rows": 10
+},
+{
+"qid": "Q2300756",
+"label": "Dutch Baroque architecture",
+"rows": 10
+},
+{
+"qid": "Q56378393",
+"label": null,
+"rows": 9
+},
+{
+"qid": "Q166593",
+"label": "Fauvism",
+"rows": 9
+},
+{
+"qid": "Q213523",
+"label": "Quattrocento",
+"rows": 9
+},
+{
+"qid": "Q11660085",
+"label": "Unkoku school",
+"rows": 9
+},
+{
+"qid": "Q667661",
+"label": "literary realism",
+"rows": 9
+},
+{
+"qid": "Q2009002",
+"label": "Brabant fauvism",
+"rows": 9
+},
+{
+"qid": "Q584084",
+"label": "School of Fontainebleau",
+"rows": 8
+},
+{
+"qid": "Q2984254",
+"label": "Etaples art colony",
+"rows": 8
+},
+{
+"qid": "Q540807",
+"label": "Photo-Secession",
+"rows": 8
+},
+{
+"qid": "Q2487023",
+"label": "divisionism",
+"rows": 8
+},
+{
+"qid": "Q55996",
+"label": "naturalism",
+"rows": 7
+},
+{
+"qid": "Q3577704",
+"label": "Shijō school",
+"rows": 7
+},
+{
+"qid": "Q1294605",
+"label": "Jugendstil",
+"rows": 7
+},
+{
+"qid": "Q1578378",
+"label": "Precisionism",
+"rows": 7
+},
+{
+"qid": "Q858436",
+"label": "neorealism",
+"rows": 7
+},
+{
+"qid": "Q1464842",
+"label": "tenebrism",
+"rows": 6
+},
+{
+"qid": "Q979160",
+"label": "Proto-Renaissance",
+"rows": 6
+},
+{
+"qid": "Q207445",
+"label": "De Stijl",
+"rows": 6
+},
+{
+"qid": "Q3501307",
+"label": "Troubadour style",
+"rows": 6
+},
+{
+"qid": "Q3577806",
+"label": "École de Murol",
+"rows": 6
+},
+{
+"qid": "Q466675",
+"label": "American Renaissance",
+"rows": 5
+},
+{
+"qid": "Q3756540",
+"label": "Western painting",
+"rows": 5
+},
+{
+"qid": "Q632355",
+"label": "Archaic Greek sculpture",
+"rows": 5
+},
+{
+"qid": "Q210115",
+"label": "freethought",
+"rows": 5
+},
+{
+"qid": "Q469913",
+"label": "American scene painting",
+"rows": 5
+},
+{
+"qid": "Q191970",
+"label": "Suprematism",
+"rows": 5
+},
+{
+"qid": "Q213457",
+"label": "Beat Generation",
+"rows": 5
+},
+{
+"qid": "Q186030",
+"label": "contemporary art",
+"rows": 5
+},
+{
+"qid": "Q1122677",
+"label": "Catalan modernism",
+"rows": 5
+},
+{
+"qid": "Q1972942",
+"label": "New York School",
+"rows": 5
+},
+{
+"qid": "Q1076638",
+"label": "free software movement",
+"rows": 5
+},
+{
+"qid": "Q10998",
+"label": "potato",
+"rows": 4
+},
+{
+"qid": "Q3577802",
+"label": "Mantuan School",
+"rows": 4
+},
+{
+"qid": "Q20020039",
+"label": "Yushan School",
+"rows": 4
+},
+{
+"qid": "Q54111",
+"label": "Neoclassical architecture",
+"rows": 4
+},
+{
+"qid": "Q519443",
+"label": "Orphism",
+"rows": 4
+},
+{
+"qid": "Q3484823",
+"label": "simultanism",
+"rows": 4
+},
+{
+"qid": "Q7356060",
+"label": "Rococo Revival",
+"rows": 4
+},
+{
+"qid": "Q4774335",
+"label": "anti-clerical art",
+"rows": 4
+},
+{
+"qid": "Q68062522",
+"label": "Hishikawa school",
+"rows": 4
+},
+{
+"qid": "Q877637",
+"label": "rangaku",
+"rows": 4
+},
+{
+"qid": "Q3749980",
+"label": "Francesco Filippini",
+"rows": 4
+},
+{
+"qid": "Q1886249",
+"label": "straight photography",
+"rows": 4
+},
+{
+"qid": "Q2477787",
+"label": "American Impressionism",
+"rows": 4
+},
+{
+"qid": "Q2349908",
+"label": "French Renaissance",
+"rows": 4
+},
+{
+"qid": "Q177725",
+"label": "abstract expressionism",
+"rows": 4
+},
+{
+"qid": "Q466887",
+"label": "Belle Époque",
+"rows": 4
+},
+{
+"qid": "Q3347056",
+"label": "Flemish Renaissance Revival architecture",
+"rows": 4
+},
+{
+"qid": "Q46158",
+"label": "humanism",
+"rows": 4
+},
+{
+"qid": "Q55831996",
+"label": "Baroque art in Genoa",
+"rows": 4
+},
+{
+"qid": "Q62090257",
+"label": "Concarneau School",
+"rows": 4
+},
+{
+"qid": "Q15885248",
+"label": "Renaissance painting",
+"rows": 3
+},
+{
+"qid": "Q4745501",
+"label": "American modernism",
+"rows": 3
+},
+{
+"qid": "Q11388401",
+"label": "Kōetsu-ryū",
+"rows": 3
+},
+{
+"qid": "Q915841",
+"label": "vorticism",
+"rows": 3
+},
+{
+"qid": "Q934618",
+"label": "Danish Golden Age",
+"rows": 3
+},
+{
+"qid": "Q11374568",
+"label": "Kyō-Kanō School",
+"rows": 3
+},
+{
+"qid": "Q15941800",
+"label": "Ghent-Bruges school",
+"rows": 3
+},
+{
+"qid": "Q3577819",
+"label": "Rouen School",
+"rows": 3
+},
+{
+"qid": "Q15838173",
+"label": "Regionalism",
+"rows": 3
+},
+{
+"qid": "Q25313019",
+"label": "Figurative Constructivism",
+"rows": 3
+},
+{
+"qid": "Q5043",
+"label": "Christianity",
+"rows": 3
+},
+{
+"qid": "Q5891",
+"label": "philosophy",
+"rows": 3
+},
+{
+"qid": "Q214127",
+"label": "genre painting",
+"rows": 3
+},
+{
+"qid": "Q2449235",
+"label": "transition style",
+"rows": 3
+},
+{
+"qid": "Q109251998",
+"label": "Pennsylvania Dutch",
+"rows": 3
+},
+{
+"qid": "Q840829",
+"label": "baroque architecture",
+"rows": 3
+},
+{
+"qid": "Q264649",
+"label": "Palladian architecture",
+"rows": 3
+},
+{
+"qid": "Q478742",
+"label": "Amsterdam School",
+"rows": 3
+},
+{
+"qid": "Q765606",
+"label": "Orientalist painting",
+"rows": 3
+},
+{
+"qid": "Q913340",
+"label": "Florentine Renaissance art",
+"rows": 2
+},
+{
+"qid": "Q1150941",
+"label": "Zhe school",
+"rows": 2
+},
+{
+"qid": "Q6034",
+"label": "Dada",
+"rows": 2
+},
+{
+"qid": "Q837024",
+"label": "social realism",
+"rows": 2
+},
+{
+"qid": "Q6991698",
+"label": "Neo-Baroque",
+"rows": 2
+},
+{
+"qid": "Q463382",
+"label": "American Craftsman",
+"rows": 2
+},
+{
+"qid": "Q258694",
+"label": "Incoherents",
+"rows": 2
+},
+{
+"qid": "Q124354",
+"label": "Bauhaus",
+"rows": 2
+},
+{
+"qid": "Q3268288",
+"label": "L'art pompier",
+"rows": 2
+},
+{
+"qid": "Q5989924",
+"label": "Idyllic school",
+"rows": 2
+},
+{
+"qid": "Q12539",
+"label": "Age of Enlightenment",
+"rows": 2
+},
+{
+"qid": "Q207741",
+"label": "Sturm und Drang",
+"rows": 2
+},
+{
+"qid": "Q694408",
+"label": "Weimar Classicism",
+"rows": 2
+},
+{
+"qid": "Q3307709",
+"label": "Flemish School",
+"rows": 2
+},
+{
+"qid": "Q7252",
+"label": "feminism",
+"rows": 2
+},
+{
+"qid": "Q680559",
+"label": "Düsseldorf school of painting",
+"rows": 2
+},
+{
+"qid": "Q3562740",
+"label": "Volcano school",
+"rows": 2
+},
+{
+"qid": "Q3773652",
+"label": "International Gothic art in Italy",
+"rows": 2
+},
+{
+"qid": "Q352097",
+"label": "Adam style",
+"rows": 2
+},
+{
+"qid": "Q1940971",
+"label": "Molse School",
+"rows": 2
+},
+{
+"qid": "Q891532",
+"label": "Bolognese school",
+"rows": 2
+},
+{
+"qid": "Q3111286",
+"label": "Dutch School",
+"rows": 2
+},
+{
+"qid": "Q1136545",
+"label": "Costumbrismo",
+"rows": 2
+},
+{
+"qid": "Q4969006",
+"label": "Bristol School",
+"rows": 1
+},
+{
+"qid": "Q1518145",
+"label": "sōsaku-hanga",
+"rows": 1
+},
+{
+"qid": "Q11652604",
+"label": "Nagasaki school",
+"rows": 1
+},
+{
+"qid": "Q603529",
+"label": "Bloomsbury Group",
+"rows": 1
+},
+{
+"qid": "Q22138607",
+"label": "Charleston Renaissance",
+"rows": 1
+},
+{
+"qid": "Q26689463",
+"label": "Etruscan school",
+"rows": 1
+},
+{
+"qid": "Q128115",
+"label": "abstract art",
+"rows": 1
+},
+{
+"qid": "Q631931",
+"label": "decorative art",
+"rows": 1
+},
+{
+"qid": "Q17631710",
+"label": "Art dans Tout",
+"rows": 1
+},
+{
+"qid": "Q1378978",
+"label": "Cretan school",
+"rows": 1
+},
+{
+"qid": "Q829298",
+"label": "en plein air",
+"rows": 1
+},
+{
+"qid": "Q22004069",
+"label": null,
+"rows": 1
+},
+{
+"qid": "Q47942",
+"label": "functionalism",
+"rows": 1
+},
+{
+"qid": "Q11784483",
+"label": "Neues Bauen",
+"rows": 1
+},
+{
+"qid": "Q19882365",
+"label": "Bikaner style of painting",
+"rows": 1
+},
+{
+"qid": "Q163775",
+"label": "medieval music",
+"rows": 1
+},
+{
+"qid": "Q2344569",
+"label": "Bamboccianti",
+"rows": 1
+},
+{
+"qid": "Q1138922",
+"label": "Le Chat Noir",
+"rows": 1
+},
+{
+"qid": "Q2111003",
+"label": "Salon de la Rose + Croix",
+"rows": 1
+},
+{
+"qid": "Q215198",
+"label": "verguismo",
+"rows": 1
+},
+{
+"qid": "Q1165363",
+"label": "Félibrige",
+"rows": 1
+},
+{
+"qid": "Q847706",
+"label": "Cinquecento",
+"rows": 1
+},
+{
+"qid": "Q10710179",
+"label": "Enlightenment philosophy",
+"rows": 1
+},
+{
+"qid": "Q1400843",
+"label": "Cubo-Futurism",
+"rows": 1
+},
+{
+"qid": "Q10336318",
+"label": "neo-primitivism",
+"rows": 1
+},
+{
+"qid": "Q1517921",
+"label": "Louis XIV style",
+"rows": 1
+},
+{
+"qid": "Q7066",
+"label": "atheism",
+"rows": 1
+},
+{
+"qid": "Q27301872",
+"label": "Romanticism in France",
+"rows": 1
+},
+{
+"qid": "Q947129",
+"label": "Gothic painting",
+"rows": 1
+},
+{
+"qid": "Q1401605",
+"label": "Russian avant-garde",
+"rows": 1
+},
+{
+"qid": "Q263985",
+"label": "romantic nationalism",
+"rows": 1
+},
+{
+"qid": "Q319973",
+"label": "Munich school",
+"rows": 1
+},
+{
+"qid": "Q60853744",
+"label": "French School",
+"rows": 1
+},
+{
+"qid": "Q1049336",
+"label": "Mughal painting",
+"rows": 1
+},
+{
+"qid": "Q861297",
+"label": "Company style",
+"rows": 1
+},
+{
+"qid": "Q502163",
+"label": "Renaissance Revival architecture",
+"rows": 1
+},
+{
+"qid": "Q152778",
+"label": "Die Brücke",
+"rows": 1
+}
+]

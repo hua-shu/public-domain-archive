@@ -1,0 +1,5 @@
+# hand-checked from sample sheets: blank (incl. heavy show-through) vs light real print
+blank: loc:type/78311239/1/70 loc:type/78311239/1/104 loc:type/78311239/1/138 loc:type/78311239/1/292 loc:type/09024437/1/16 loc:type/09024437/1/28 loc:type/09024437/1/130 loc:type/01026424/1/42 loc:type/01026424/1/62 loc:type/02018918/1/203 loc:type/21003580/1/22 loc:type/21003580/1/80 loc:type/10003444/1/12 loc:type/13021009/1/66
+print: loc:type/10003444/1/43 loc:type/10003444/1/83 loc:type/21003580/1/9 loc:type/02018918/2/546 loc:type/09024486/1/215 loc:type/09024486/1/245 loc:type/42046772/1/355 loc:type/13021009/1/146
+edge/cover: first and last page of nearly every book is a cover or patterned endpaper
+equipment: ltf89008894 pp ~14-62 (Russian presses/tools); 09024486 pp ~309-363 (binder, stereotyping)

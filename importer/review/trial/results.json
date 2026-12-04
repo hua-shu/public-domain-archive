@@ -1,0 +1,638 @@
+{
+"1": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"2": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"3": {
+"kind": "display",
+"classes": [
+"modern",
+"blackletter"
+]
+},
+"4": {
+"kind": "ornament",
+"classes": [
+"ornament"
+]
+},
+"5": {
+"kind": "remove",
+"classes": []
+},
+"6": {
+"kind": "remove",
+"classes": []
+},
+"7": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"8": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"9": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"10": {
+"kind": "remove",
+"classes": []
+},
+"11": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"12": {
+"kind": "display",
+"classes": [
+"display"
+]
+},
+"13": {
+"kind": "display",
+"classes": [
+"grotesque",
+"modern"
+]
+},
+"14": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"15": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"16": {
+"kind": "remove",
+"classes": []
+},
+"17": {
+"kind": "remove",
+"classes": []
+},
+"18": {
+"kind": "ornament",
+"classes": [
+"ornament"
+]
+},
+"19": {
+"kind": "text",
+"classes": [
+"oldstyle"
+]
+},
+"20": {
+"kind": "remove",
+"classes": []
+},
+"21": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"22": {
+"kind": "display",
+"classes": [
+"transitional"
+]
+},
+"23": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"24": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"25": {
+"kind": "remove",
+"classes": []
+},
+"26": {
+"kind": "ornament",
+"classes": [
+"ornament"
+]
+},
+"27": {
+"kind": "ornament",
+"classes": [
+"ornament"
+]
+},
+"28": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"29": {
+"kind": "display",
+"classes": [
+"display"
+]
+},
+"30": {
+"kind": "text",
+"classes": [
+"slab"
+]
+},
+"31": {
+"kind": "display",
+"classes": [
+"blackletter"
+]
+},
+"32": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"33": {
+"kind": "display",
+"classes": [
+"oldstyle"
+]
+},
+"34": {
+"kind": "display",
+"classes": [
+"display"
+]
+},
+"35": {
+"kind": "text",
+"classes": [
+"slab"
+]
+},
+"36": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"37": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"38": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"39": {
+"kind": "remove",
+"classes": []
+},
+"40": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"41": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"42": {
+"kind": "remove",
+"classes": []
+},
+"43": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"44": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"45": {
+"kind": "remove",
+"classes": []
+},
+"46": {
+"kind": "remove",
+"classes": []
+},
+"47": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"48": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"49": {
+"kind": "remove",
+"classes": []
+},
+"50": {
+"kind": "remove",
+"classes": []
+},
+"51": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"52": {
+"kind": "remove",
+"classes": []
+},
+"53": {
+"kind": "text",
+"classes": [
+"transitional"
+]
+},
+"54": {
+"kind": "display",
+"classes": [
+"display"
+]
+},
+"55": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"56": {
+"kind": "text",
+"classes": [
+"transitional"
+]
+},
+"57": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"58": {
+"kind": "music",
+"classes": []
+},
+"59": {
+"kind": "remove",
+"classes": []
+},
+"60": {
+"kind": "remove",
+"classes": []
+},
+"61": {
+"kind": "remove",
+"classes": []
+},
+"62": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"63": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"64": {
+"kind": "text",
+"classes": [
+"slab"
+]
+},
+"65": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"66": {
+"kind": "remove",
+"classes": []
+},
+"67": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"68": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"69": {
+"kind": "text",
+"classes": [
+"other"
+]
+},
+"70": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"71": {
+"kind": "remove",
+"classes": []
+},
+"72": {
+"kind": "text",
+"classes": [
+"blackletter"
+]
+},
+"73": {
+"kind": "ornament",
+"classes": []
+},
+"74": {
+"kind": "remove",
+"classes": []
+},
+"75": {
+"kind": "remove",
+"classes": []
+},
+"76": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"77": {
+"kind": "remove",
+"classes": []
+},
+"78": {
+"kind": "remove",
+"classes": []
+},
+"79": {
+"kind": "remove",
+"classes": []
+},
+"80": {
+"kind": "remove",
+"classes": []
+},
+"81": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"82": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"83": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"84": {
+"kind": "ornament",
+"classes": []
+},
+"85": {
+"kind": "remove",
+"classes": []
+},
+"86": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"87": {
+"kind": "display",
+"classes": [
+"slab"
+]
+},
+"88": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"89": {
+"kind": "remove",
+"classes": []
+},
+"90": {
+"kind": "display",
+"classes": [
+"transitional"
+]
+},
+"91": {
+"kind": "remove",
+"classes": []
+},
+"92": {
+"kind": "display",
+"classes": [
+"grotesque"
+]
+},
+"93": {
+"kind": "remove",
+"classes": []
+},
+"94": {
+"kind": "ornament",
+"classes": []
+},
+"95": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"96": {
+"kind": "display",
+"classes": [
+"display"
+]
+},
+"97": {
+"kind": "display",
+"classes": [
+"blackletter"
+]
+},
+"98": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"99": {
+"kind": "remove",
+"classes": []
+},
+"100": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"101": {
+"kind": "text",
+"classes": [
+"transitional"
+]
+},
+"102": {
+"kind": "display",
+"classes": [
+"grotesque"
+]
+},
+"103": {
+"kind": "display",
+"classes": [
+"modern"
+]
+},
+"104": {
+"kind": "text",
+"classes": [
+"slab"
+]
+},
+"105": {
+"kind": "remove",
+"classes": []
+},
+"106": {
+"kind": "display",
+"classes": [
+"blackletter"
+]
+},
+"107": {
+"kind": "text",
+"classes": [
+"other"
+]
+},
+"108": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"109": {
+"kind": "remove",
+"classes": []
+},
+"110": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"111": {
+"kind": "ornament",
+"classes": []
+},
+"112": {
+"kind": "remove",
+"classes": []
+},
+"113": {
+"kind": "remove",
+"classes": []
+},
+"114": {
+"kind": "music",
+"classes": []
+},
+"115": {
+"kind": "remove",
+"classes": []
+},
+"116": {
+"kind": "text",
+"classes": [
+"transitional"
+]
+},
+"117": {
+"kind": "display",
+"classes": [
+"transitional"
+]
+},
+"118": {
+"kind": "remove",
+"classes": []
+},
+"119": {
+"kind": "text",
+"classes": [
+"modern"
+]
+},
+"120": {
+"kind": "ornament",
+"classes": []
+}
+}

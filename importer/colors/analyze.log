@@ -1,0 +1,30 @@
+to do 13151 done 0
+{'ok': 500, 'err': 0}
+{'ok': 1000, 'err': 0}
+{'ok': 1500, 'err': 0}
+{'ok': 2000, 'err': 0}
+{'ok': 2500, 'err': 0}
+{'ok': 3000, 'err': 0}
+err rijks:200108738 HTTP Error 404: Not Found
+{'ok': 3500, 'err': 1}
+{'ok': 4000, 'err': 1}
+{'ok': 4500, 'err': 1}
+{'ok': 5000, 'err': 1}
+{'ok': 5500, 'err': 1}
+{'ok': 6000, 'err': 1}
+{'ok': 6500, 'err': 1}
+{'ok': 7000, 'err': 1}
+{'ok': 7500, 'err': 1}
+{'ok': 8000, 'err': 1}
+{'ok': 8500, 'err': 1}
+{'ok': 9000, 'err': 1}
+{'ok': 9500, 'err': 1}
+{'ok': 10000, 'err': 1}
+{'ok': 10500, 'err': 1}
+{'ok': 11000, 'err': 1}
+{'ok': 11500, 'err': 1}
+{'ok': 12000, 'err': 1}
+err rijks:20028474 HTTP Error 404: Not Found
+{'ok': 12500, 'err': 2}
+{'ok': 13000, 'err': 2}
+finished {'ok': 13149, 'err': 2}

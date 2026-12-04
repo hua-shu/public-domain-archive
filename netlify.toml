@@ -1,0 +1,22 @@
+[build]
+  publish = "web"
+
+# Thumbnails are resized and cached by Netlify's image CDN (see thumbSrc in app.js).
+# Only these museum image hosts may be fetched through it.
+[images]
+  remote_images = [
+    "https://api\\.nga\\.gov/iiif/.*",
+    "https://openaccess-cdn\\.clevelandart\\.org/.*",
+    "https://iiif\\.micr\\.io/.*",
+    "https://iiif\\.wellcomecollection\\.org/.*",
+    "https://tile\\.loc\\.gov/.*",
+    "https://iiif\\.archive\\.org/.*",
+    "https://upload\\.wikimedia\\.org/.*",
+    "https://thumb\\.wikimedia\\.org/.*",
+  ]
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Content-Type-Options = "nosniff"

@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.jsonl
+.DS_Store
+importer/.cache/
+
+# Review images and API caches: local working files only (store IIIF URLs, never copied images)
+*.jpg
+*.jpeg
+*.png
+importer/movements/wd_cache/

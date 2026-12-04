@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Public Domain Archive</title>
+  <meta name="description" content="Search thousands of public domain images from the National Gallery of Art, Cleveland Museum of Art, Rijksmuseum, Wellcome Collection and Library of Congress.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='4' width='24' height='24' rx='3' fill='none' stroke='%231c1b19' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%231c1b19'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cmkrwyeospoqgycdglch.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://iiif.archive.org">
+  <link rel="preconnect" href="https://openaccess-cdn.clevelandart.org">
+  <link rel="preconnect" href="https://api.nga.gov">
+  <link rel="preconnect" href="https://tile.loc.gov">
+  <link rel="stylesheet" href="styles.css?v=22">
+</head>
+<body>
+  <header class="top">
+    <div class="bar">
+      <a class="mark" href="./">Public Domain Archive</a>
+      <nav class="sections" aria-label="Sections">
+        <button type="button" data-section="" aria-pressed="true">Collections</button>
+        <button type="button" data-section="typography" aria-pressed="false">Typography</button>
+        <button type="button" data-section="favorites" aria-pressed="false">Favorites<span class="saved-count" id="saved-count"></span></button>
+      </nav>
+      <form class="search" role="search" id="search-form">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" type="search" placeholder="Search titles, artists, materials…" autocomplete="off" aria-label="Search the archive">
+      </form>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Filters">
+      <div class="side-head">
+        <h2>Filters</h2>
+        <button type="button" class="link" id="clear" hidden>Clear</button>
+        <button type="button" class="side-close" id="side-close" aria-label="Close filters">×</button>
+      </div>
+      <details class="group" open>
+        <summary>Sort</summary>
+        <div class="chips" role="group" aria-label="Sort" id="sorts">
+          <button type="button" class="chip" data-sort="" aria-pressed="false">Best match</button>
+          <button type="button" class="chip" data-sort="shuffle" aria-pressed="false">Shuffle</button>
+          <button type="button" class="chip" data-sort="oldest" aria-pressed="false">Oldest first</button>
+          <button type="button" class="chip" data-sort="newest" aria-pressed="false">Newest first</button>
+          <button type="button" class="chip" data-sort="title" aria-pressed="false">Title A–Z</button>
+        </div>
+      </details>
+      <details class="group" open id="g-coll" hidden>
+        <summary>Collection</summary>
+        <div class="chips" role="group" aria-label="Collection">
+          <button type="button" class="chip" data-coll="atf" aria-pressed="false">American Type Founders</button>
+          <button type="button" class="chip" data-coll="wood" aria-pressed="false">Wood type</button>
+          <button type="button" class="chip" data-coll="foundries" aria-pressed="false">Other American foundries</button>
+          <button type="button" class="chip" data-coll="linotype" aria-pressed="false">Linotype</button>
+          <button type="button" class="chip" data-coll="printers" aria-pressed="false">Printers' type books</button>
+          <button type="button" class="chip" data-coll="european" aria-pressed="false">European foundries &amp; printers</button>
+        </div>
+      </details>
+      <details class="group" open id="g-tclass" hidden>
+        <summary>Classification</summary>
+        <div class="chips" role="group" aria-label="Typeface classification">
+          <button type="button" class="chip" data-tclass="blackletter" aria-pressed="false">Blackletter</button>
+          <button type="button" class="chip" data-tclass="oldstyle" aria-pressed="false">Oldstyle serif</button>
+          <button type="button" class="chip" data-tclass="transitional" aria-pressed="false">Transitional serif</button>
+          <button type="button" class="chip" data-tclass="modern" aria-pressed="false">Modern serif (Didone)</button>
+          <button type="button" class="chip" data-tclass="slab" aria-pressed="false">Slab serif</button>
+          <button type="button" class="chip" data-tclass="grotesque" aria-pressed="false">Grotesque sans</button>
+          <button type="button" class="chip" data-tclass="geometric" aria-pressed="false">Geometric sans</button>
+          <button type="button" class="chip" data-tclass="humanist" aria-pressed="false">Humanist sans</button>
+          <button type="button" class="chip" data-tclass="engraved" aria-pressed="false">Copperplate & engravers</button>
+          <button type="button" class="chip" data-tclass="script" aria-pressed="false">Script</button>
+          <button type="button" class="chip" data-tclass="display" aria-pressed="false">Display & decorative</button>
+          <button type="button" class="chip" data-tclass="ornament" aria-pressed="false">Ornaments, borders & initials</button>
+          <button type="button" class="chip" data-tclass="other" aria-pressed="false">Other</button>
+          <button type="button" class="chip" data-tclass="images" aria-pressed="false">Images</button>
+        </div>
+      </details>
+      <details class="group" open id="g-medium">
+        <summary>Medium</summary>
+        <div class="chips" role="group" aria-label="Medium">
+          <button type="button" class="chip" data-medium="painting" aria-pressed="false">Painting</button>
+          <button type="button" class="chip" data-medium="drawing" aria-pressed="false">Drawing</button>
+          <button type="button" class="chip" data-medium="print" aria-pressed="false">Print</button>
+          <button type="button" class="chip" data-medium="photograph" aria-pressed="false">Photograph</button>
+          <button type="button" class="chip" data-medium="poster" aria-pressed="false">Poster</button>
+          <button type="button" class="chip" data-medium="book" aria-pressed="false">Book</button>
+          <button type="button" class="chip" data-medium="map" aria-pressed="false">Map</button>
+          <button type="button" class="chip" data-medium="sculpture" aria-pressed="false">Sculpture</button>
+          <button type="button" class="chip" data-medium="textile" aria-pressed="false">Textile</button>
+          <button type="button" class="chip" data-medium="ceramics" aria-pressed="false">Ceramics</button>
+          <button type="button" class="chip" data-medium="glass" aria-pressed="false">Glass</button>
+          <button type="button" class="chip" data-medium="metalwork" aria-pressed="false">Metalwork</button>
+          <button type="button" class="chip" data-medium="jewelry" aria-pressed="false">Jewelry</button>
+          <button type="button" class="chip" data-medium="furniture" aria-pressed="false">Furniture</button>
+          <button type="button" class="chip" data-medium="other" aria-pressed="false">Other</button>
+        </div>
+      </details>
+      <details class="group" open id="g-color">
+        <summary>Color</summary>
+        <p class="group-note">Paintings only</p>
+        <div class="chips" role="group" aria-label="Color">
+          <button type="button" class="chip color-chip" data-color="red" aria-pressed="false" title="Red"><span class="swatch" style="background:#c0392b"></span><span class="color-name">Red</span></button>
+          <button type="button" class="chip color-chip" data-color="orange" aria-pressed="false" title="Orange"><span class="swatch" style="background:#e67e22"></span><span class="color-name">Orange</span></button>
+          <button type="button" class="chip color-chip" data-color="yellow" aria-pressed="false" title="Yellow"><span class="swatch" style="background:#e9c46a"></span><span class="color-name">Yellow</span></button>
+          <button type="button" class="chip color-chip" data-color="green" aria-pressed="false" title="Green"><span class="swatch" style="background:#4f8a3c"></span><span class="color-name">Green</span></button>
+          <button type="button" class="chip color-chip" data-color="blue" aria-pressed="false" title="Blue"><span class="swatch" style="background:#2f6db5"></span><span class="color-name">Blue</span></button>
+          <button type="button" class="chip color-chip" data-color="pink" aria-pressed="false" title="Pink &amp; purple"><span class="swatch" style="background:linear-gradient(135deg,#e59bb5 50%,#7b4fa0 50%)"></span><span class="color-name">Pink &amp; purple</span></button>
+          <button type="button" class="chip color-chip" data-color="brown" aria-pressed="false" title="Brown"><span class="swatch" style="background:#7a5230"></span><span class="color-name">Brown</span></button>
+          <button type="button" class="chip color-chip" data-color="black" aria-pressed="false" title="Black"><span class="swatch" style="background:#151515"></span><span class="color-name">Black</span></button>
+          <button type="button" class="chip color-chip" data-color="white" aria-pressed="false" title="White & cream"><span class="swatch" style="background:#f3ecdc"></span><span class="color-name">White & cream</span></button>
+          <button type="button" class="chip color-chip" data-color="gray" aria-pressed="false" title="Gray"><span class="swatch" style="background:#8c8c8c"></span><span class="color-name">Gray</span></button>
+        </div>
+      </details>
+      <details class="group" open>
+        <summary>Era</summary>
+        <div class="chips" role="group" aria-label="Era">
+          <button type="button" class="chip" data-era=",1699" aria-pressed="false">Before 1700</button>
+          <button type="button" class="chip" data-era="1700,1799" aria-pressed="false">1700s</button>
+          <button type="button" class="chip" data-era="1800,1899" aria-pressed="false">1800s</button>
+          <button type="button" class="chip" data-era="1900,1950" aria-pressed="false">1900 to 1950</button>
+          <button type="button" class="chip" data-era="1951," aria-pressed="false">After 1950</button>
+        </div>
+      </details>
+      <details class="group" open id="g-movement">
+        <summary>Movement</summary>
+        <div class="chips" role="group" aria-label="Movement">
+          <button type="button" class="chip" data-movement="gothic" aria-pressed="false">Gothic</button>
+          <button type="button" class="chip" data-movement="renaissance" aria-pressed="false">Renaissance</button>
+          <button type="button" class="chip" data-movement="mannerism" aria-pressed="false">Mannerism</button>
+          <button type="button" class="chip" data-movement="baroque" aria-pressed="false">Baroque</button>
+          <button type="button" class="chip" data-movement="dutch-golden-age" aria-pressed="false">Dutch Golden Age</button>
+          <button type="button" class="chip" data-movement="rococo" aria-pressed="false">Rococo</button>
+          <button type="button" class="chip" data-movement="neoclassicism" aria-pressed="false">Neoclassicism</button>
+          <button type="button" class="chip" data-movement="romanticism" aria-pressed="false">Romanticism</button>
+          <button type="button" class="chip" data-movement="academic" aria-pressed="false">Academic art</button>
+          <button type="button" class="chip" data-movement="realism" aria-pressed="false">Realism</button>
+          <button type="button" class="chip" data-movement="barbizon" aria-pressed="false">Barbizon School</button>
+          <button type="button" class="chip" data-movement="hague" aria-pressed="false">Hague School</button>
+          <button type="button" class="chip" data-movement="hudson-river" aria-pressed="false">Hudson River School</button>
+          <button type="button" class="chip" data-movement="pre-raphaelite" aria-pressed="false">Pre-Raphaelites</button>
+          <button type="button" class="chip" data-movement="orientalism" aria-pressed="false">Orientalism</button>
+          <button type="button" class="chip" data-movement="aestheticism" aria-pressed="false">Aestheticism</button>
+          <button type="button" class="chip" data-movement="impressionism" aria-pressed="false">Impressionism</button>
+          <button type="button" class="chip" data-movement="post-impressionism" aria-pressed="false">Post-Impressionism</button>
+          <button type="button" class="chip" data-movement="symbolism" aria-pressed="false">Symbolism</button>
+          <button type="button" class="chip" data-movement="japonisme" aria-pressed="false">Japonisme</button>
+          <button type="button" class="chip" data-movement="ukiyo-e" aria-pressed="false">Ukiyo-e</button>
+          <button type="button" class="chip" data-movement="art-nouveau" aria-pressed="false">Art Nouveau</button>
+          <button type="button" class="chip" data-movement="ashcan" aria-pressed="false">Ashcan School</button>
+          <button type="button" class="chip" data-movement="expressionism" aria-pressed="false">Expressionism</button>
+          <button type="button" class="chip" data-movement="pictorialism" aria-pressed="false">Pictorialism</button>
+          <button type="button" class="chip" data-movement="modernism" aria-pressed="false">Modernism</button>
+        </div>
+      </details>
+      <details class="group" open id="g-archive">
+        <summary>Archive</summary>
+        <div class="chips" role="group" aria-label="Archive">
+          <button type="button" class="chip" data-source="nga" aria-pressed="false">National Gallery of Art</button>
+          <button type="button" class="chip" data-source="cma" aria-pressed="false">Cleveland</button>
+          <button type="button" class="chip" data-source="rijks" aria-pressed="false">Rijksmuseum</button>
+          <button type="button" class="chip" data-source="wellcome" aria-pressed="false">Wellcome</button>
+          <button type="button" class="chip" data-source="loc" aria-pressed="false">Library of Congress</button>
+        </div>
+      </details>
+      <button type="button" class="btn primary side-done" id="side-done">Show results</button>
+    </aside>
+
+    <main>
+      <p class="intro" id="intro" hidden>
+        Pages from type specimen books, 1567–1976: American Type Founders, <a href="?section=typography&amp;collection=wood">wood type</a> makers,
+        <a href="?section=typography&amp;collection=foundries">other American foundries</a>, Linotype, printers' type books and
+        <a href="?section=typography&amp;collection=european">European foundries</a> from Plantin to Bodoni and Didot.
+        Scanned by the Internet Archive, the Library of Congress and Wikimedia Commons contributors.
+        Search by typeface name, e.g. <a href="?section=typography&amp;q=caslon">Caslon</a>,
+        <a href="?section=typography&amp;q=cheltenham">Cheltenham</a> or <a href="?section=typography&amp;q=bodoni">Bodoni</a>.
+      </p>
+      <div class="toolbar">
+        <button type="button" class="btn filters-toggle" id="filters-toggle" aria-controls="sidebar" aria-expanded="false">Filters</button>
+        <div class="active" id="active" aria-label="Active filters"></div>
+        <p class="count" id="count" aria-live="polite"></p>
+        <div class="saved-actions" id="saved-actions" hidden>
+          <button type="button" class="btn" id="copy-saved">Copy</button>
+          <button type="button" class="btn primary" id="download-saved">Download</button>
+        </div>
+      </div>
+      <p class="intro saved-intro" id="saved-intro" hidden>
+        Pages you save go here, with your notes. They're kept in this browser. <strong>Download</strong> gives you a zip of the images with
+        a <code>notes.md</code> file; <strong>Copy</strong> puts the notes and image links on your clipboard. Clearing your
+        browser's site data deletes your favorites, so download a copy to keep them.
+      </p>
+      <ul class="grid" id="grid"></ul>
+      <p class="status" id="status"></p>
+      <div id="sentinel" aria-hidden="true"></div>
+    </main>
+  </div>
+
+  <dialog class="detail" id="detail" aria-labelledby="d-title">
+    <div class="detail-inner">
+      <figure class="detail-media" id="d-media">
+        <img id="d-img" alt="">
+        <button type="button" class="d-arrow prev" id="d-prev" aria-label="Previous result"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="d-arrow next" id="d-next" aria-label="Next result"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </figure>
+      <div class="detail-meta">
+        <button type="button" class="close" id="d-close" aria-label="Close">×</button>
+        <p class="d-source" id="d-source"></p>
+        <h2 id="d-title"></h2>
+        <p class="d-artist" id="d-artist"></p>
+        <dl>
+          <dt>Date</dt><dd id="d-date"></dd>
+          <dt>Medium</dt><dd id="d-medium"></dd>
+          <dt>Type</dt><dd id="d-class"></dd>
+          <dt id="d-movement-label" hidden>Movement</dt><dd id="d-movement" hidden></dd>
+          <dt id="d-colors-label" hidden>Colors</dt><dd id="d-colors" class="d-colors" hidden></dd>
+          <dt>License</dt><dd><a id="d-license" target="_blank" rel="noopener"></a></dd>
+        </dl>
+        <div class="actions">
+          <button type="button" class="btn d-save" id="d-save" aria-pressed="false">Save</button>
+          <a class="btn primary" id="d-link" target="_blank" rel="noopener">View at museum ↗</a>
+          <a class="btn" id="d-full" target="_blank" rel="noopener">Open image</a>
+        </div>
+        <p class="d-saved-note" id="d-saved-note" role="status" hidden>
+          Saved to your <button type="button" class="link" id="d-saved-go">Favorites</button>
+        </p>
+        <label class="d-note" id="d-note-wrap" hidden>
+          <span>Your note</span>
+          <textarea id="d-note" rows="4" placeholder="What do you notice about this page?"></textarea>
+        </label>
+        <section class="d-book" id="d-book" hidden aria-labelledby="d-book-h">
+          <div class="d-book-head">
+            <h3 id="d-book-h">From this book</h3>
+            <button type="button" class="link" id="d-book-all">See all pages</button>
+          </div>
+          <ol class="d-book-strip" id="d-book-strip"></ol>
+        </section>
+        <p class="nav" aria-live="polite"><span id="d-pos"></span><span class="keys">Use <kbd>←</kbd> <kbd>→</kbd> to browse</span></p>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="config.js?v=22"></script>
+  <script src="zip.js?v=22"></script>
+  <script src="app.js?v=22"></script>
+</body>
+</html>
