@@ -1,0 +1,81 @@
+"""Classify the American-book pages that have no class yet, 30 per sheet (as classify/ia_fast.py).
+  python3 -I am_classify.py queue           -> am_queue.json (unclassified live pages, book+page order) + guesses
+  python3 -I am_classify.py sheet K [K ...] -> scratchpad am/cKKK.jpg   (items 30(K-1)+1 .. 30K)
+  python3 -I am_classify.py accept K [n:kind[:class] ...]   record sheet K: guesses plus overrides
+  python3 -I am_classify.py apply           write judgments: classes via PATCH, 'remove' deleted
+kinds: display|text|ornament|images|remove. Class: blackletter oldstyle transitional modern slab grotesque
+geometric humanist engraved script display ornament other. A08 (Palmer & Rey 1892, thin bitonal scan)
+uses bold thumbs from ia_thumbs_bold/."""
+import json, re, sys, ast, glob, subprocess, collections
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont
+S = Path(__file__).parent; SC = Path("/private/tmp/claude-501/-Users-huashu-Documents-Personal-portfolio/638988f8-eb98-4fbf-9f8a-7471d9c6873b/scratchpad/am")
+QF, JF, PER = S / "am_queue.json", S / "am_judgments.json", 30
+src = ast.parse((S / "classify" / "ia_fast.py").read_text())
+NS = {}
+for node in src.body:
+    if isinstance(node, ast.Assign) and node.targets[0].id in ("FACES", "DROP"):
+        NS[node.targets[0].id] = ast.literal_eval(node.value)
+FACES, DROP = NS["FACES"], NS["DROP"]
+BOOKS = open(S / "american_books.txt").read().strip().split(",")
+CODE = {b: f"A{i+1:02d}" for i, b in enumerate(BOOKS)}
+
+def guess(s):
+    u = s.upper(); words = len(s.split())
+    if re.search(DROP, u) and not re.search(r"POINT|SERIES|FONT", u[:200]): return "remove?"
+    cls = next((c for p, c in FACES if re.search(p, u)), None)
+    if cls == "ornament": return "ornament:ornament"
+    if cls is None: return "?"
+    return ("text:" if words > 70 else "display:") + cls
+
+cmd = sys.argv[1]
+if cmd == "queue":
+    rows = [json.loads(l) for l in open(S / "dry_ia_american.jsonl")]
+    gone = set()
+    for g in glob.glob(str(S / "deleted_*.json")): gone |= set(json.load(open(g)))
+    done = set(json.load(open(S / "am_ocr_restore.json"))) | set(json.load(open(S / "am_images_1.json")))
+    q = [r for r in sorted(rows, key=lambda r: (BOOKS.index(r["book_id"][3:]), r["page_no"])) if r["id"] not in gone and r["id"] not in done]
+    out = [{"id": r["id"], "code": CODE[r["book_id"][3:]], "page": r["page_no"], "guess": guess(" ".join((r.get("description") or "").split())),
+            "snip": " ".join((r.get("description") or "").split())[:40]} for r in q]
+    json.dump(out, open(QF, "w")); print("queue", len(out), "sheets", (len(out) + PER - 1) // PER)
+    print(collections.Counter(x["guess"] for x in out).most_common())
+elif cmd == "sheet":
+    q = json.load(open(QF)); SC.mkdir(exist_ok=True)
+    f1 = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 15); f2 = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 11)
+    W, H, BAR, C = 240, 300, 34, 6
+    for K in map(int, sys.argv[2:]):
+        part = range(PER * (K - 1) + 1, min(PER * K, len(q)) + 1)
+        im = Image.new("RGB", (C * W, 5 * (H + BAR)), "white"); d = ImageDraw.Draw(im)
+        for k, n in enumerate(part):
+            x, y = (k % C) * W, (k // C) * (H + BAR); it = q[n - 1]; fn = it["id"].replace(":", "_").replace("/", "_") + ".jpg"
+            p = S / "ia_thumbs_bold" / fn
+            if not p.exists(): p = S / "ia_thumbs200" / fn
+            t = Image.open(p).convert("RGB"); r = min((W - 6) / t.width, (H - 4) / t.height)
+            t = t.resize((int(t.width * r), int(t.height * r))); im.paste(t, (x + 3, y + BAR))
+            d.rectangle([x + 1, y + 1, x + W - 2, y + BAR - 2], fill="#222")
+            d.text((x + 4, y + 2), f"#{n} {it['guess']}", fill="#ffd24d" if "?" in it["guess"] else "white", font=f1)
+            d.text((x + 4, y + 19), f"{it['code']} p{it['page']} {it['snip'][:24]}", fill="#bbb", font=f2)
+        im.save(SC / f"c{K:03d}.jpg", quality=80); print("sheet", K, "items", part.start, "-", part.stop - 1)
+elif cmd == "accept":
+    q = json.load(open(QF)); K = int(sys.argv[2]); ov = {int(a.split(":", 1)[0]): a.split(":", 1)[1] for a in sys.argv[3:]}
+    part = range(PER * (K - 1) + 1, min(PER * K, len(q)) + 1)
+    bad = [n for n in part if n not in ov and "?" in q[n - 1]["guess"]]
+    if bad: sys.exit(f"sheet {K}: no decision for {bad}")
+    J = json.loads(JF.read_text()) if JF.exists() else {}
+    for n in part:
+        v = ov.get(n, q[n - 1]["guess"]); kind = v.split(":")[0]
+        assert kind in ("display", "text", "ornament", "images", "remove"), v
+        if kind in ("display", "text"): assert len(v.split(":")) == 2, v
+        J[q[n - 1]["id"]] = v
+    JF.write_text(json.dumps(J)); print("sheet", K, "recorded; total judged", len(J))
+elif cmd == "apply":
+    J = json.loads(JF.read_text())
+    cls = {}
+    for i, v in J.items():
+        k = v.split(":")
+        if k[0] == "remove": continue
+        cls[i] = ["images"] if k[0] == "images" else ["ornament"] if k[0] == "ornament" else [k[1]]
+    rm = [i for i, v in J.items() if v.startswith("remove")]
+    json.dump(cls, open(S / "am_classes_judged.json", "w")); json.dump(rm, open(S / "deleted_classify_am.json", "w"))
+    subprocess.run(["python3", "-I", str(S / "am_set_classes.py"), str(S / "am_classes_judged.json")], check=True)
+    subprocess.run(["python3", "-I", str(S / "delete_ids.py"), "deleted_classify_am.json"], check=True, cwd=S)

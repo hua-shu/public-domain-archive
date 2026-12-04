@@ -707,6 +707,28 @@ TYPE_BOOKS = [  # (Internet Archive identifier, short title, publisher)
     ("specimensofprint00mackrich", "Specimens of Printing Types", "MacKellar, Smiths & Jordan"),
     ("specimenbookcata00inlauoft", "Specimen Book and Catalog", "Inland Type Foundry"),
     ("abridgedspecimen00keysrich", "Abridged Specimen Book", "Keystone Type Foundry"),
+    # American books added 2026-12-04 (found by searching the Archive for specimen books).
+    ("specimenofprinti00binnrich", "Specimen of Printing Types", "Binny & Ronaldson, Philadelphia"),
+    ("bub_gb_C41QAAAAYAAJ", "Specimen of Printing Types and Ornaments", "George Bruce & Co., New York"),
+    ("specimensofprint00bruc", "Specimens of Printing Types", "George Bruce & Co., New York"),
+    ("bub_gb_sPFBAAAAYAAJ", "Abridged Specimen of Printing Types", "Bruce's New York Type Foundry"),
+    ("cu31924032199238", "Specimen Book", "Farmer, Little & Co., New York"),
+    ("abridgedspecimen00adfa", "Abridged Specimen Book", "A. D. Farmer & Son, New York"),
+    ("thirdrevisedspec00palmrich", "Third Revised Specimen Book", "Palmer & Rey, San Francisco"),
+    ("specimenbookand00frangoog", "Specimen Book and Price List", "Palmer & Rey, San Francisco"),
+    ("pricelistprinter00mard", "Price List and Printers' Purchasing Guide", "Marder, Luse & Co., Chicago"),
+    ("cataloguebookofs00clevrich", "Catalogue and Book of Specimens", "Cleveland Type Foundry"),
+    ("cihm_47491", "Specimens of Printing Types and Ornaments", "Montreal Type Foundry"),
+    ("cihm_91523", "Specimens of Printing Types, Plain & Ornamental", "Montreal Type Foundry"),
+    ("InlandTypeFoundrySpecimenBookAndCatalog1902", "Specimen Book and Catalog", "Inland Type Foundry"),
+    ("monotypespecimen00lansrich", "The Monotype Specimen Book of Type Faces", "Lanston Monotype Machine Company"),
+    ("italianoldstylen00roge", "Italian Old Style", "Lanston Monotype Machine Company"),
+    ("linotypefaces00mergrich", "Linotype Faces", "Mergenthaler Linotype Company"),
+    ("OneLineSpecimensLinotypeFaces", "One-Line Specimens of Linotype Faces", "Mergenthaler Linotype Company"),
+    ("cu31924031473725", "Specimen Book of the Norwood Press", "Norwood Press"),
+    ("specimenpagesofp00plimrich", "Specimen Pages of Printing Types", "Plimpton Press"),
+    ("OldFacesOfRomanAnd", "Old Faces of Roman and Medieval Types", "De Vinne Press"),
+    ("newspecimenpages00hunt", "New Specimen Pages of Printing Types", "Hunter, Rose & Co., Toronto"),
 ]
 # Which collection each book belongs to (shown as a filter); anything not
 # listed is "atf".
@@ -718,7 +740,14 @@ BOOK_COLLECTION = {
         "ldpd_12198261_000", "condensedspecime00bost", "bub_gb_JfRBAAAAYAAJ", "printershandyboo00mack",
         "specimensofprint00geor", "cu31924032183760", "specimenbookfrom00unse", "convenientbookof00allirich",
         "specimenofprinti00lind", "specimensofprint00mackrich", "specimenbookcata00inlauoft",
-        "abridgedspecimen00keysrich", "bookoftypespecim00barnrich", "CentralBoston1892Specimen")},
+        "abridgedspecimen00keysrich", "bookoftypespecim00barnrich", "CentralBoston1892Specimen",
+        "specimenofprinti00binnrich", "bub_gb_C41QAAAAYAAJ", "specimensofprint00bruc", "bub_gb_sPFBAAAAYAAJ",
+        "cu31924032199238", "abridgedspecimen00adfa", "thirdrevisedspec00palmrich", "specimenbookand00frangoog",
+        "pricelistprinter00mard", "cataloguebookofs00clevrich", "cihm_47491", "cihm_91523",
+        "InlandTypeFoundrySpecimenBookAndCatalog1902", "monotypespecimen00lansrich", "italianoldstylen00roge")},
+    **{i: "linotype" for i in ("linotypefaces00mergrich", "OneLineSpecimensLinotypeFaces")},
+    **{i: "printers" for i in ("cu31924031473725", "specimenpagesofp00plimrich", "OldFacesOfRomanAnd",
+                               "newspecimenpages00hunt")},
 }
 # Type specimen books scanned by the Library of Congress (found by searching
 # loc.gov/books, Dec 2026). Books already imported from the Internet Archive are
@@ -1074,7 +1103,10 @@ def ia_blank_leaves(identifier: str, candidates: dict[int, str]) -> set[int]:
 
 def fetch_typography(limit: int) -> Iterator[dict]:
     got = 0
+    only = {b for b in os.environ.get("TYPE_BOOKS_ONLY", "").split(",") if b}
     for identifier, short, publisher in TYPE_BOOKS:
+        if only and identifier not in only:
+            continue
         try:
             data = http("GET", f"https://archive.org/metadata/{identifier}")
             meta = (data or {}).get("metadata") or {}
@@ -1422,7 +1454,11 @@ def main() -> int:
     ap.add_argument("--refresh", action="store_true", help="re-download cached NGA data files")
     ap.add_argument("--batch", type=int, default=500, help="upsert batch size")
     ap.add_argument("--dry-run", metavar="FILE", help="write JSONL to FILE instead of Supabase")
+    ap.add_argument("--books", help="typography: only these Internet Archive ids (comma list). Use it when adding\n"
+                    "books: re-importing every book would bring back pages deleted in review.")
     args = ap.parse_args()
+    if args.books:
+        os.environ["TYPE_BOOKS_ONLY"] = args.books
 
     if args.dry_run:
         sink = JsonlSink(args.dry_run)
