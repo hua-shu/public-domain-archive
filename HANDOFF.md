@@ -342,3 +342,4 @@ Read this first when picking the project back up. **The latest status is in "Ses
 - **Why not Netlify:** the free plan is now a hard credit cap (sites pause when used up) and Image CDN traffic counts against it; on Pages the images never touch the host. The user chose GitHub Pages.
 - `USE_IMAGE_CDN` in `web/app.js` is now true only on `*.netlify.app`, so Pages and localhost load thumbnails directly. `netlify.toml` is kept in case Netlify is used later.
 - `gh` is signed in as hua-shu with the `workflow` scope (needed to push workflow files). The old Typogram login in gh is still invalid.
+- **Sections (2026-12-04):** the top tabs are now Typography (first, and the landing page), Art (was "Collections") and Favorites. Internally `state.section` is `typography` | `art` | `favorites`; the URL omits `section` for Typography and uses `?section=art` for Art (old art links with no `section` now land on Typography). Assets at `?v=24`.

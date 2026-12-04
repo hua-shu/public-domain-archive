@@ -21,7 +21,7 @@
     "PD-US": ["Public domain in the US", null],
   };
   const PLACEHOLDERS = {
-    "": "Search titles, artists, materials…",
+    art: "Search titles, artists, materials…",
     typography: "Search typefaces, e.g. Caslon, Cheltenham, Bodoni…",
   };
 
@@ -30,7 +30,7 @@
   // Pictorial pages (stock cuts, emblems, seals) carry only "images" and stay hidden until that chip is on.
   const DEFAULT_TYPE_CLASSES = Object.keys(TYPE_CLASS_LABELS).filter((c) => c !== "images");
   const COLLECTION_LABELS = {"atf": "American Type Founders", "wood": "Wood type", "foundries": "Other American foundries", "linotype": "Linotype", "printers": "Printers' type books", "european": "European foundries & printers"};
-  // Art movements (Collections section), from the artists' Wikidata movements; see importer/movements/groups.py.
+  // Art movements (Art section), from the artists' Wikidata movements; see importer/movements/groups.py.
   const MOVEMENT_LABELS = {"gothic": "Gothic", "renaissance": "Renaissance", "mannerism": "Mannerism", "baroque": "Baroque", "dutch-golden-age": "Dutch Golden Age", "rococo": "Rococo", "neoclassicism": "Neoclassicism", "romanticism": "Romanticism", "academic": "Academic art", "realism": "Realism", "barbizon": "Barbizon School", "hague": "Hague School", "hudson-river": "Hudson River School", "pre-raphaelite": "Pre-Raphaelites", "orientalism": "Orientalism", "aestheticism": "Aestheticism", "impressionism": "Impressionism", "post-impressionism": "Post-Impressionism", "symbolism": "Symbolism", "japonisme": "Japonisme", "ukiyo-e": "Ukiyo-e", "art-nouveau": "Art Nouveau", "ashcan": "Ashcan School", "expressionism": "Expressionism", "pictorialism": "Pictorialism", "modernism": "Modernism"};
   // Painting colors (shown when the Painting chip is on); see importer/colors/.
   const COLOR_LABELS = {"red": "Red", "orange": "Orange", "yellow": "Yellow", "green": "Green", "blue": "Blue", "pink": "Pink & purple", "brown": "Brown", "black": "Black", "white": "White & cream", "gray": "Gray"};
@@ -58,7 +58,7 @@
   };
 
   const state = {
-    section: "", q: "", sources: [], media: [], typeClasses: [], collections: [], movements: [], colors: [], era: "", sort: "", seed: "",
+    section: "typography", q: "", sources: [], media: [], typeClasses: [], collections: [], movements: [], colors: [], era: "", sort: "", seed: "",
     book: "", bookLabel: "",
     items: [], total: null, loading: false, done: false, reqId: 0, controller: null,
     openIndex: -1,
@@ -85,7 +85,7 @@
       movements: !typo && state.movements.length ? state.movements : null,
       // Only paintings have measured colors, so a color choice shows paintings.
       color_tags: !typo && state.colors.length ? state.colors : null,
-      // Typography pages live in their own section, so Collections leaves them out.
+      // Typography pages live in their own section, so Art leaves them out.
       exclude_medium: typo ? null : "typography",
       // type_classes matches any overlap, so "no chip" means every class except images.
       type_classes: typo ? (state.typeClasses.length ? state.typeClasses : DEFAULT_TYPE_CLASSES) : null,
@@ -133,7 +133,7 @@
   function readUrl() {
     const p = new URLSearchParams(location.search);
     const sec = p.get("section") === "saved" ? "favorites" : p.get("section");  // old links used "saved"
-    state.section = ["typography", "favorites"].includes(sec) ? sec : "";
+    state.section = ["art", "favorites"].includes(sec) ? sec : "typography";  // Typography is the landing section
     state.q = p.get("q") || "";
     const list = (k) => (p.get(k) || "").split(",").filter(Boolean);
     state.sources = list("source");
@@ -152,7 +152,7 @@
 
   function writeUrl(itemId) {
     const p = new URLSearchParams();
-    if (state.section) p.set("section", state.section);
+    if (state.section !== "typography") p.set("section", state.section);
     if (state.q) p.set("q", state.q);
     if (state.media.length) p.set("medium", state.media.join(","));
     if (state.collections.length) p.set("collection", state.collections.join(","));
@@ -195,8 +195,8 @@
     els.gColl.hidden = !typo;
     els.intro.hidden = !typo || Boolean(state.book);
     renderActive();
-    els.q.placeholder = PLACEHOLDERS[state.section] || PLACEHOLDERS[""];
-    document.body.dataset.section = state.section || "collections";
+    els.q.placeholder = PLACEHOLDERS[state.section] || PLACEHOLDERS.art;
+    document.body.dataset.section = state.section;
     renderSavedCount();
   }
 
