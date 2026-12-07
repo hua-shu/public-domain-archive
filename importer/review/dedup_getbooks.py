@@ -1,12 +1,13 @@
 """Fetch the live rows of IA books (id-range filter; like/ilike time out).
-  python3 -I dedup_getbooks.py out.json "book1 book2 ..."   (ids without the ia: prefix)"""
+  python3 -I dedup_getbooks.py out.json "book1 book2 ..."   (ids without the ia: prefix; other sources as mdz:id)"""
 import json, urllib.request, urllib.parse, collections
 env = dict(l.strip().split("=", 1) for l in open(__import__("pathlib").Path(__file__).resolve().parents[2] / ".env") if "=" in l and not l.startswith("#"))
 U, K = env["SUPABASE_URL"].strip('"'), env["SUPABASE_SERVICE_ROLE_KEY"].strip('"')
 books = __import__("sys").argv[2].split()
 out = {}
 for b in books:
-    q = f"{U}/rest/v1/items?select=*&id=gte.{urllib.parse.quote('ia:'+b+'/')}&id=lt.{urllib.parse.quote('ia:'+b+'0')}&limit=1000"
+    p, b = b.split(":", 1) if ":" in b else ("ia", b)
+    q = f"{U}/rest/v1/items?select=*&id=gte.{urllib.parse.quote(p+':'+b+'/')}&id=lt.{urllib.parse.quote(p+':'+b+'0')}&limit=1000"
     r = json.loads(urllib.request.urlopen(urllib.request.Request(q, headers={"apikey": K, "Authorization": "Bearer " + K})).read())
     r.sort(key=lambda x: int(x["id"].rsplit("/",1)[1]))
     out[b] = r
