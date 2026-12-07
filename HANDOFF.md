@@ -1,8 +1,22 @@
-# Handoff: where the work stopped (2026-12-03)
+# Handoff: where the work stopped (2026-12-07)
 
-Read this first when picking the project back up. **The latest status is in "Session 4" at the end of this file.** The sections in between are history.
+Read this first when picking the project back up. **Current status is in "Status now" just below.** Everything after it is history, in date order; the newest sections are at the end of the file.
 
-## Done and live
+## Status now (2026-12-07)
+- **Live site:** https://hua-shu.github.io/public-domain-archive/ (GitHub Pages; every push to `main` publishes `web/`). Assets at `?v=25`. Locally, `python3 -m http.server -d web 8000`.
+- **Database:** Supabase project `cmkrwyeospoqgycdglch`; migrations 001–013 applied. Credentials are in `.env` (never commit it; it holds the service role key).
+- **Sources in:** LoC, Wikimedia Commons, Internet Archive (first 55 books, 21 American, 11 European, 154 St Bride, 37 more), MDZ (21), plus the art museums. Every live typography page has been judged by eye and classed.
+- **Latest work (2026-12-07):** oldstyle audit (40 pages reclassed), Fry specimen dedup (360 pages deleted), Caslon specimen dedup (241 pages deleted). Details in the last three sections.
+- **Dedup tools** (in `importer/review/`): `dedup_getbooks.py` fetches a book's live rows; `dedup_pairalign.py` aligns two editions and lists candidate repeats; `delete_ids.py deleted_<name>.json` deletes (and skips ids already in other `deleted_*.json`). Candidates must still be checked by eye; side-by-side sheets were built ad hoc in the scratchpad.
+- **Open items:**
+  - Pages scoring under the alignment cutoff in the Fry and Caslon passes were not checked, so a few cross-scan repeats may remain.
+  - Other multi-edition families (Wilson, Figgins, Thorowgood, Miller & Richard) have not had an edition-to-edition dedup pass.
+  - `ia:ldpd_13600570_000` may duplicate E02 (Orell 1782).
+  - `loc:type/67047794/1/10` is a title page classed oldstyle.
+  - Gallica (BnF) stays out: its Cloudflare bot check blocks automated access, and we don't bypass it.
+- **Working rules from the user:** store IIIF URLs only, never copy images; stay within the paid Claude plan (no paid API; judge by eye in-session); ask before deleting outside the agreed cleanup categories; commit messages end with the Co-Authored-By line.
+
+## Done and live (as of 2026-12-03; see "Status now" for current state)
 
 - Migrations 001–012 are applied in Supabase (011 art movements, 012 painting colors; both run from the dashboard SQL Editor on 2026-12-03). Migration 010 added book grouping: the `book_id` and `page_no` columns, plus the `book` filter and the `page` sort.
 - Sources: Library of Congress specimen books and Wikimedia Commons are imported.
@@ -408,7 +422,7 @@ The user found `ia:20235_202209/8` (a Rosart/Fleischman-era transitional face) c
 - 40 pages fixed (`importer/review/reclass_oldstyle_audit.json`, applied with `am_set_classes.py`): 37 → transitional (S047 `20235_202209` high-contrast romans; Dutch opgeslagen/houten capitals in 33171, 20234-1, 20234-2, 20277, 20257-pdf; Fournier *Manuel* 1764 `loc:type/06018136/2`; Luce 1771 `loc:type/49036655/1/224`; Caslon III 1795 "new" display faces `ia:bim_…_1795` p18–32), 3 → modern (`ia:ldpd_13098084_000` p8, 9, 11 — 19th-century Caslon faces despite the 1792 date).
 - Kept as oldstyle (judged correct): Enschedé/Ploos/Ruyter 1743–68 romans, Lamesle/Mozet French old faces, all Caslon I/II and Fry 1785–1800 Caslon-copy pages, Wilson Glasgow, German 20226-b/20230 Antiquas.
 - Borderline, left oldstyle: 20234-1/12, 20277/16 (cursive capitals), Orell 1782 text romans (`ia:ldpd_13600570_000`).
-- Not acted on: `loc:type/67047794/1/10` is a title page classed oldstyle; `ldpd_13600570_000` may duplicate E02 (Orell 1782); the Fry 1788 specimen exists in several IA copies (20292, 20294, 20295, 1193_20220629, 6949_20220704, 31383041405831, and inside 33018-1/3) — worth a dedup pass; `ia:31383041405831/64,66,68` look near-blank.
+- Not acted on: `loc:type/67047794/1/10` is a title page classed oldstyle; `ldpd_13600570_000` may duplicate E02 (Orell 1782). (The Fry copies and `31383041405831/64,66,68` were handled in the Fry dedup below.)
 
 ## Fry specimen dedup (2026-12-07)
 Nine Fry editions were in the archive: 20267 (1785), 20266 (1786), 33018-1 (1787, bound with Caslon and Whittingham), 20292 (1788), 31383041405831 (1794), 20294 (1795), 1193_20220629 (1798), 6949_20220704 (1799), 20295 (1800). Later editions reprint most earlier pages from the same standing type.
@@ -423,3 +437,4 @@ Thirteen William Caslon books were aligned against each other the same way as Fr
 - **Rule:** otherwise the earliest edition keeps each page (6073 1764 → 7518 1766; 33018-3/-4 → 20236 1796 → 5313 1798). The 1798 edition (5313) is revised: circumflexes dropped, "(New)" removed, some text runs longer, some pages regrouped. A 1798 page counts as a repeat only when the setting and specimens match; pages with longer text, a different No., regrouped lines or the re-dated 1798 letter were kept.
 - **Not repeats:** 5729_20220627 (titled 1716, a later reprint with pencil notes and its own headings), bim 1795, ldpd 1792, 6249 (1786 ornaments, renumbered), 20298, McGill. 26 lookalikes rejected.
 - **Result:** 241 pages deleted: 7518 37→16, 33018-1 135→47, 20236 83→14, 5313 103→40. Ids in `importer/review/deleted_dedup_caslon.json`, [deleted, kept] pairs in `importer/review/dedup_caslon_pairs.json`.
+- **Tools:** `importer/review/dedup_getbooks.py` and `dedup_pairalign.py` (copied from the scratchpad on 2026-12-07 so the method can be rerun).
