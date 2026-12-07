@@ -1681,6 +1681,91 @@ class JsonlSink:
         self.f.flush()
 
 
+
+# --------------------------------------------------------------------------- MDZ
+# Type specimen books digitized by the Bayerische Staatsbibliothek (Munich Digitization
+# Center, digitale-sammlungen.de), read from their IIIF v2 manifests. The books are
+# public domain; most scans carry BSB's "No Copyright - Non-Commercial Use Only"
+# statement, which the license field keeps (approved by the user 2026-12-07).
+MDZ_LICENSES = {"rightsstatements.org/vocab/NoC-NC": "NoC-NC-1.0", "publicdomain/mark": "PDM-1.0",
+                "licenses/by-nc-sa/4.0": "CC-BY-NC-SA-4.0", "publicdomain/zero": "CC0-1.0"}
+MDZ_BOOKS = [  # (BSB id, short title, publisher, year)
+    ("bsb00073539", "Probe einer neuen Art deutscher Lettern", "J. F. Unger, Berlin", 1793),
+    ("bsb10636595", "Holzschnitt-Sammlung", "Lindauer'sche Buchdruckerei, München", 1813),
+    ("bsb10710856", "Schrift-Proben", "Lindauer'sche Buchdruckerei, München", 1814),
+    ("bsb11769013", "Schrift-Proben", "Reindl'sche Buchdruckerei, Bamberg", 1820),
+    ("bsb10710857", "Druck- und Schrift-Proben", "Michael Lindauer, München", 1825),
+    ("bsb11708100", "Polytypen der Holzschnitte", "J. W. G. Pfnor", 1825),
+    ("bsb10677580", "Schriftmuster", "unknown German printer", 1830),
+    ("bsb11361677", "Proben aus der Buchdruckerey", "Friedrich Humann, Bamberg", 1832),
+    ("bsb10787500", "Schriften der Daniel Kranzbühler'schen Buchdruckerei", "Daniel Kranzbühler, Speyer", 1843),
+    ("bsb11348662", "Proben aus der Schrift- und Stereotypen-Giesserei", "Ch. G. Heucke, München", 1844),
+    ("bsb10637711", "Proben der Buchdruckerei", "J. B. Hirschfeld, Leipzig", 1848),
+    ("bsb11835366", "Schrift-Proben", "C. H. Beck'sche Buchdruckerei, Nördlingen", 1854),
+    ("bsb10787377", "Histoire de l'Imprimerie impériale, suivie des spécimens", "Imprimerie impériale, Paris", 1861),
+    ("bsb11311872", "Liste der hieroglyphischen Typen", "F. Theinhardt, Berlin", 1875),
+    ("bsb11529171", "Schriftproben 63", "Bauersche Giesserei, Frankfurt", 1880),
+    ("bsb11529172", "Schriftproben 65", "Bauersche Giesserei, Frankfurt", 1880),
+    ("bsb11466192", "Schrift-Proben", "H. Stürtz, Würzburg", 1880),
+    ("bsb11529178", "Fortsetzungsheft 7", "Bauersche Giesserei, Frankfurt", 1882),
+    ("bsb11890669", "Orientalische Schriftproben", "G. Kreysing, Leipzig", 1889),
+    ("bsb12076186", "Proben von Schriften und Initialen", "Genzsch & Heyse, Hamburg", 1900),
+    ("bsb00072185", "Fraktur, Antiqua, Einfassungen, Vignetten", "Ullstein & Co, Berlin", 1900),
+]
+
+
+def fetch_mdz_typography(limit: int) -> Iterator[dict]:
+    got = 0
+    only = {b for b in os.environ.get("TYPE_BOOKS_ONLY", "").split(",") if b}
+    for bsb, short, publisher, year in MDZ_BOOKS:
+        if only and bsb not in only:
+            continue
+        try:
+            m = http("GET", f"https://api.digitale-sammlungen.de/iiif/presentation/v2/{bsb}/manifest")
+        except RuntimeError as e:
+            print(f"  skip {bsb}: {e}", file=sys.stderr)
+            continue
+        lic_url = str(m.get("license") or "")
+        license_ = next((v for k, v in MDZ_LICENSES.items() if k in lic_url), None)
+        if not license_:
+            print(f"  skip {bsb}: rights unclear ({lic_url})", file=sys.stderr)
+            continue
+        canvases = m["sequences"][0]["canvases"]
+        book = f"{short} ({year})"
+        for i, c in enumerate(canvases):
+            try:
+                service = c["images"][0]["resource"]["service"]["@id"]
+            except (KeyError, IndexError, TypeError):
+                continue
+            # MDZ answers "!w,h" sizes with a 301 to its canonical "w," form, so ask for that directly.
+            thumb, image = f"{service}/full/400,/0/default.jpg", f"{service}/full/1200,/0/default.jpg"
+            yield {
+                "id": f"mdz:{bsb}/{i + 1}",
+                "source": "mdz",
+                "source_id": f"{bsb}/{i + 1}",
+                "source_url": f"https://www.digitale-sammlungen.de/en/view/{bsb}?page={i + 1}",
+                "license": license_,
+                "title": f"{book}, p. {i + 1}",
+                "artist": publisher,
+                "date_text": str(year),
+                "year_start": year,
+                "medium": "type specimen book",
+                "collection": "european",
+                "book_id": f"mdz:{bsb}",
+                "page_no": i + 1,
+                "classification": "typography",
+                "thumb_url": thumb,
+                "image_url": image,
+                "colors": None,
+                "description": None,
+                "type_classes": [],
+            }
+            got += 1
+            if got >= limit:
+                return
+        print(f"  {bsb}: {len(canvases)} pages")
+
+
 # --------------------------------------------------------------------------- main
 
 FETCHERS = {
@@ -1692,6 +1777,7 @@ FETCHERS = {
     "typography": lambda limit, refresh: fetch_typography(limit),
     "loc_typography": lambda limit, refresh: fetch_loc_typography(limit),
     "commons_typography": lambda limit, refresh: fetch_commons_typography(limit),
+    "mdz_typography": lambda limit, refresh: fetch_mdz_typography(limit),
 }
 
 
@@ -1700,11 +1786,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--limit", type=int, default=int(os.environ.get("IMPORT_LIMIT", 2000)),
                     help="max items per museum (default 2000, env IMPORT_LIMIT)")
-    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography")
+    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography,mdz_typography")
     ap.add_argument("--refresh", action="store_true", help="re-download cached NGA data files")
     ap.add_argument("--batch", type=int, default=500, help="upsert batch size")
     ap.add_argument("--dry-run", metavar="FILE", help="write JSONL to FILE instead of Supabase")
-    ap.add_argument("--books", help="typography: only these Internet Archive ids (comma list). Use it when adding\n"
+    ap.add_argument("--books", help="typography / mdz_typography: only these Internet Archive or BSB ids (comma list). Use it when adding\n"
                     "books: re-importing every book would bring back pages deleted in review.")
     args = ap.parse_args()
     if args.books:

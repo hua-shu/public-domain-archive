@@ -381,3 +381,24 @@ Read this first when picking the project back up. **The latest status is in "Ses
   - Bauer Hauptprobe: Fraktur → `blackletter`; German Antiqua → `modern`, except Romana, Florentiner and Kleukens → `oldstyle`; Haiduk → `display`; Venus → `grotesque`; card scripts → `script`; Fahrplan figures and signs → `other`.
   - Linotype newspaper heads → `grotesque`, or `oldstyle` for Cheltenham-like heads; foreign-language heads → `other`.
   - Berthold Hebrew showpieces → `other`; Monotype Fournier → `transitional`.
+
+## MDZ (Bayerische Staatsbibliothek) specimen books (2026-12-07)
+- **21 books** from the Munich Digitization Center (digitale-sammlungen.de) are in `MDZ_BOOKS` in `importer/import_museums.py` (`fetch_mdz_typography`, source `mdz`, collection `european`). Row ids are `mdz:{bsb}/{page}`. Only IIIF URLs are stored: thumbs `{service}/full/400,/0/default.jpg`, images `{service}/full/1200,/0/default.jpg`. MDZ answers `!w,h` sizes with a 301 redirect, so ask for the canonical `w,` form directly. Book ids are in `importer/review/mdz_books.txt`, coded D01–D21 in that order:
+  - D01 Unger 1793; D02–D05 Lindauer/Reindl 1813–1825; D06 Pfnor *Polytypen* 1825; D07 *Schriftmuster* 1830; D08 Humann 1832; D09 Kranzbühler 1843; D10 Heucke 1844; D11 Hirschfeld 1848; D12 Beck 1854.
+  - D13 Imprimerie impériale 1861; D14 Theinhardt hieroglyphs 1875; D15 Bauer *Schriftproben 63*; D16 Bauer *Schriftproben 65*; D17 Stürtz 1880; D18 Bauer *Fortsetzungsheft 7*; D19 Kreysing *Orientalische Schriftproben* 1889; D20 Genzsch & Heyse 1900; D21 Ullstein 1900.
+- **Licenses (user decision 2026-12-07: "import all").** The importer keeps each book's own rights statement: D01 `PDM-1.0`; D02–D20 `NoC-NC-1.0` (rightsstatements.org "No Copyright – Non-Commercial Use Only"); D21 `CC-BY-NC-SA-4.0`. `web/app.js` labels both NC licenses. A book with unclear rights would be skipped.
+- **Left out:** the MDZ copies of Tauchnitz, Wolf and Seidel, which repeat books already in from IA. Gallica (BnF) was not used, because its Cloudflare bot check blocks automated access.
+- **Every page was judged by eye** on 109 contact sheets with `review/md_classify.py` (`queue`, `sheet`, `accept`, `apply`; every guess starts as "?", so every page has an explicit decision). Judgments are in `review/md_judgments.json`. Of 3,242 pages, 1,531 are kept and 1,711 are never inserted (listed in `review/removed_mdz.json`): covers, blanks, show-through versos (all of D21's versos), titles, prose, indexes, price lists, colour targets, the backs of pasted-in slips, and repeats.
+  - D07 is mostly "image not available" placeholders.
+  - D13 is a 600-page prose history. Only its foreign-type specimens (16 pages, `other`) are kept.
+  - **D18 reprints D16.** Nearly every D18 page repeats a D16 page and was removed; 5 pages are kept. Earlier dedup notes said MDZ had "no real repeats", which was wrong for D18: framed pages fool both dHash and thumbnail diffs, so check them by eye.
+  - Other repeats removed: D03 165, 169; D05 261, 275, 283; D09 394, 395, 402, 403, 408, 418, 419; D20 p617 (a second copy of p615, Fette Richard Wagner-Fraktur).
+  - A one-off thumbnail-correlation pass over D19–D21 found no further repeats among display, ornament or image pages. Same-layout text pages score high but show different text.
+- **Counts of kept pages:** blackletter 434, modern 239, oldstyle 204, ornament 183, images 129, display 117, grotesque 78, other 65, script 43, slab 39. By license: NoC-NC 1,341, CC-BY-NC-SA 166, PDM 24.
+- **Conventions:**
+  - Fraktur, Schwabacher and Gotisch → `blackletter`.
+  - German Antiqua, Französische/Englische Antiqua and fat faces (Gigant, Basalt, Fridericus) → `modern`. Mediaeval, Romanisch, Renaissance, Elzevir, Aldine, Plantin, Grasset, Genzsch-, Römische-, Heyse- and Germanische Antiqua, and Stürtz "Antike" → `oldstyle`.
+  - Egyptienne, Ionisch, Holsatia and typewriter faces → `slab`. Grotesk, Steinschrift, Longina and Monument → `grotesque`.
+  - Zier-, shaded, outline and Jugendstil faces (Czeschka, Glass-Antiqua, Ege, Rex, Sirius and so on) → `display`. Schreibschrift, Kurrent, Rosenberg-Kursiv and Ronde → `script`.
+  - Hebrew, Greek, oriental scripts, hieroglyphs and signs → `other`. Initials, borders, rules and Ullstein's Jugendstil ornaments → `ornament`. Cuts, vignettes, polytypes and figure silhouettes → `images`.
+- **Migration 013** (`supabase/migrations/013_mdz_source.sql`) adds `mdz` to `items_source_check`. It was run in the Supabase SQL Editor on 2026-12-07, then `python3 -I md_classify.py apply` inserted the 1,531 kept pages. A check that day found all 1,531 live `mdz:` rows classed, none of them a removed page, and every class matching its judgment. On a fresh database, run 013 before `apply`, or the insert fails with error 23514.

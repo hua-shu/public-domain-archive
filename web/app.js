@@ -13,12 +13,16 @@
     nypl: "New York Public Library",
     ia: "Internet Archive",
     commons: "Wikimedia Commons",
+    mdz: "Bayerische Staatsbibliothek (MDZ)",
   };
   const LICENSES = {
     "CC0-1.0": ["CC0 — public domain", "https://creativecommons.org/publicdomain/zero/1.0/"],
     "PDM-1.0": ["Public Domain Mark", "https://creativecommons.org/publicdomain/mark/1.0/"],
     NKR: ["No known restrictions", "https://www.loc.gov/free-to-use/"],
     "PD-US": ["Public domain in the US", null],
+    // BSB (MDZ) scans: the books are public domain; BSB asks that its scans not be used commercially.
+    "NoC-NC-1.0": ["No copyright, non-commercial use only", "https://rightsstatements.org/vocab/NoC-NC/1.0/"],
+    "CC-BY-NC-SA-4.0": ["CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"],
   };
   const PLACEHOLDERS = {
     art: "Search titles, artists, materials…",
