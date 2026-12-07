@@ -7,8 +7,12 @@ books = __import__("sys").argv[2].split()
 out = {}
 for b in books:
     p, b = b.split(":", 1) if ":" in b else ("ia", b)
-    q = f"{U}/rest/v1/items?select=*&id=gte.{urllib.parse.quote(p+':'+b+'/')}&id=lt.{urllib.parse.quote(p+':'+b+'0')}&limit=1000"
-    r = json.loads(urllib.request.urlopen(urllib.request.Request(q, headers={"apikey": K, "Authorization": "Bearer " + K})).read())
+    q = f"{U}/rest/v1/items?select=*&id=gte.{urllib.parse.quote(p+':'+b+'/')}&id=lt.{urllib.parse.quote(p+':'+b+'0')}&order=id&limit=1000"
+    r = []
+    while True:  # page past the 1000-row cap
+        got = json.loads(urllib.request.urlopen(urllib.request.Request(q + f"&offset={len(r)}", headers={"apikey": K, "Authorization": "Bearer " + K})).read())
+        r += got
+        if len(got) < 1000: break
     r.sort(key=lambda x: int(x["id"].rsplit("/",1)[1]))
     out[b] = r
     x = r[0] if r else {}
