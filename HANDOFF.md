@@ -6,11 +6,11 @@ Read this first when picking the project back up. **Current status is in "Status
 - **Live site:** https://hua-shu.github.io/public-domain-archive/ (GitHub Pages; every push to `main` publishes `web/`). Assets at `?v=25`. Locally, `python3 -m http.server -d web 8000`.
 - **Database:** Supabase project `cmkrwyeospoqgycdglch`; migrations 001–013 applied. Credentials are in `.env` (never commit it; it holds the service role key).
 - **Sources in:** LoC, Wikimedia Commons, Internet Archive (first 55 books, 21 American, 11 European, 154 St Bride, 37 more), MDZ (21), plus the art museums. Every live typography page has been judged by eye and classed.
-- **Latest work (2026-12-07):** oldstyle audit (40 pages reclassed), Fry specimen dedup (360 pages deleted), Caslon specimen dedup (241), Figgins specimen dedup (175), Thorowgood specimen dedup (239), Wilson specimen dedup (85), Miller specimen dedup (11). Details in the last sections.
+- **Latest work (2026-12-07):** oldstyle audit (40 pages reclassed), Fry specimen dedup (360 pages deleted), Caslon specimen dedup (241), Figgins specimen dedup (175), Thorowgood specimen dedup (239), Wilson specimen dedup (85), Miller specimen dedup (11), same-year copies dedup (529: Enschedé, Montreal, Thompson vignettes, Caslon & Livermore). Details in the last sections.
 - **Dedup tools** (in `importer/review/`): `dedup_getbooks.py` fetches a book's live rows; `dedup_pairalign.py` aligns two editions and lists candidate repeats; `delete_ids.py deleted_<name>.json` deletes (and skips ids already in other `deleted_*.json`). Candidates must still be checked by eye; side-by-side sheets were built ad hoc in the scratchpad.
 - **Open items:**
   - Pages scoring under the alignment cutoff in the Fry and Caslon passes were not checked, so a few cross-scan repeats may remain.
-  - Edition dedup is done for the Fry, Caslon, Figgins, Thorowgood, Wilson and Miller families. Other multi-edition founders have not been aligned.
+  - Edition dedup is done for the Fry, Caslon, Figgins, Thorowgood, Wilson and Miller families, and for the same-year copies (Enschedé 1768, Bodoni 1788, Montreal 1865, Thompson 1828, Caslon & Livermore 1830). Not yet aligned: the ATF catalogues (different catalogues, many pages), later Fry, Caslon & Catherwood, Blake & Garnett, and the other Enschedé editions.
   - Gallica (BnF) stays out: its Cloudflare bot check blocks automated access, and we don't bypass it.
 - **Working rules from the user:** store IIIF URLs only, never copy images; stay within the paid Claude plan (no paid API; judge by eye in-session); ask before deleting outside the agreed cleanup categories; commit messages end with the Co-Authored-By line.
 
@@ -457,3 +457,12 @@ Six Alexander Wilson (Glasgow) books: 20271 (1786), 20274 (1789), 22229 (1812), 
 William Miller (Edinburgh) 20263_202207 (1813), 30890 (1814) and 47468 (1822), plus Miller & Richard printingtypespec00millrich (1921). Aligned with `dedup_pairalign.py`; all 40 candidate pairs checked by eye, with 1200px heading crops for 18 text pages.
 - Most candidates were lookalikes: the Miller faces were renumbered and recut often, so same-sized text pages differ in number or setting (Minion Roman No. 1/2/3, Brevier Roman No. 3/4). Every 1921 candidate was a lookalike.
 - 29 rejected. **11 pages deleted:** 30890 28→19 (repeats of the 1813 setting), 47468 68→66. Ids in `importer/review/deleted_dedup_mil.json`, [deleted, kept] pairs in `importer/review/dedup_mil_pairs.json`.
+
+## Same-year copies dedup (2026-12-07)
+Books that are copies (or near-copies) of the same year's specimen. Aligned with `dedup_pairalign.py` and checked by eye. Rule as for the edition passes: a renamed, added or missing heading, an added imprint line or a trivial digit change counts as a repeat; reset lines, rearranged borders or cuts, pasted-in cuts and an open face vs. solid are kept.
+- **Enschedé 1768** (Proef van Letteren): b30530398 kept whole (83). 20248_202208 79→2 and the French-titled 6266_20220920 (Epreuve des caractères) 75→5. All 147 candidates were repeats.
+- **Bodoni 1788:** 20771_202210 (Manuale tipografico) and 6178_20220802 (Serie di majuscole e caratteri cancellereschi) are different works; all 9 candidates rejected, nothing deleted.
+- **Montreal Type Foundry 1865** (Specimens of printing types plain & ornamental): the McGill colour scan is kept (112). cihm_91523 is a black-and-white microfilm with rotated two-up spreads and shuffled order around pp. 100–140, so the aligner did poorly; pairs came from a best-match search plus neighbour offsets, all checked by eye. cihm_91523 107→4 (103 deleted).
+- **Thompson, Recueil de vignettes 1828:** 6129_20220905 kept (49). 6128_20220905 is a working copy with pasted-in cuts; 10 such pages kept. 6128 44→15 (29 deleted).
+- **Caslon & Livermore 1830:** 62241 kept (263). 22213 184→87, 2743-pdf_202409 194→41 (250 deleted). 10 lookalikes rejected (reset lines, rearranged pages, paste-ins, an open face).
+- **529 pages deleted.** Ids in `importer/review/deleted_dedup_{ens,mtf,vig,cl}.json`, [deleted, kept] pairs in `importer/review/dedup_{ens,mtf,vig,cl}_pairs.json`.
