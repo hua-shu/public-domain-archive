@@ -6,11 +6,11 @@ Read this first when picking the project back up. **Current status is in "Status
 - **Live site:** https://hua-shu.github.io/public-domain-archive/ (GitHub Pages; every push to `main` publishes `web/`). Assets at `?v=25`. Locally, `python3 -m http.server -d web 8000`.
 - **Database:** Supabase project `cmkrwyeospoqgycdglch`; migrations 001–013 applied. Credentials are in `.env` (never commit it; it holds the service role key).
 - **Sources in:** LoC, Wikimedia Commons, Internet Archive (first 55 books, 21 American, 11 European, 154 St Bride, 37 more), MDZ (21), plus the art museums. Every live typography page has been judged by eye and classed.
-- **Latest work (2026-12-07):** oldstyle audit (40 pages reclassed), Fry specimen dedup (360 pages deleted), Caslon specimen dedup (241), Figgins specimen dedup (175), Thorowgood specimen dedup (239), Wilson specimen dedup (85). Details in the last sections.
+- **Latest work (2026-12-07):** oldstyle audit (40 pages reclassed), Fry specimen dedup (360 pages deleted), Caslon specimen dedup (241), Figgins specimen dedup (175), Thorowgood specimen dedup (239), Wilson specimen dedup (85), Miller specimen dedup (11). Details in the last sections.
 - **Dedup tools** (in `importer/review/`): `dedup_getbooks.py` fetches a book's live rows; `dedup_pairalign.py` aligns two editions and lists candidate repeats; `delete_ids.py deleted_<name>.json` deletes (and skips ids already in other `deleted_*.json`). Candidates must still be checked by eye; side-by-side sheets were built ad hoc in the scratchpad.
 - **Open items:**
   - Pages scoring under the alignment cutoff in the Fry and Caslon passes were not checked, so a few cross-scan repeats may remain.
-  - **Edition dedup still to do** (alignment already run; candidates not yet checked by eye): William Miller (20263_202207 1813, 30890 1814, 47468 1822) and Miller & Richard 1921: about 55, mostly 1813–1822.
+  - Edition dedup is done for the Fry, Caslon, Figgins, Thorowgood, Wilson and Miller families. Other multi-edition founders have not been aligned.
   - Gallica (BnF) stays out: its Cloudflare bot check blocks automated access, and we don't bypass it.
 - **Working rules from the user:** store IIIF URLs only, never copy images; stay within the paid Claude plan (no paid API; judge by eye in-session); ask before deleting outside the agreed cleanup categories; commit messages end with the Co-Authored-By line.
 
@@ -452,3 +452,8 @@ Six Thorne / Thorowgood (Fann Street) books: 20239_202207 (Thorne 1803), 20264 (
 Six Alexander Wilson (Glasgow) books: 20271 (1786), 20274 (1789), 22229 (1812), 31573 (1814), 22230 (1823), 32951 (1826). Aligned with `dedup_pairalign.py`; all 106 candidate pairs checked by eye, with 1200px heading crops for 12 text pages.
 - **Rule** as for Caslon, Figgins and Thorowgood. Counted as repeats: the 1789 copy (nearly all of it is the 1786 setting), and headings renamed with the setting unchanged ("Double Pica No. 2" vs "New Double Pica", "Great Primer No. 3" vs "New Great Primer"). Kept as different: a different number (Pica Roman No. 4 vs No. 6, Brevier Roman No. 5 vs No. 8), "New" faces that are actually reset, the bordered Nonpareil and Pearl pages, and pages with an added figure row or block.
 - 21 lookalikes rejected. **85 pages deleted:** 20274 51→19, 22229 33→16, 22230 86→69, 32951 84→65. 1786 and 1814 lost nothing. Ids in `importer/review/deleted_dedup_wil.json`, [deleted, kept] pairs in `importer/review/dedup_wil_pairs.json`.
+
+## Miller specimen dedup (2026-12-07)
+William Miller (Edinburgh) 20263_202207 (1813), 30890 (1814) and 47468 (1822), plus Miller & Richard printingtypespec00millrich (1921). Aligned with `dedup_pairalign.py`; all 40 candidate pairs checked by eye, with 1200px heading crops for 18 text pages.
+- Most candidates were lookalikes: the Miller faces were renumbered and recut often, so same-sized text pages differ in number or setting (Minion Roman No. 1/2/3, Brevier Roman No. 3/4). Every 1921 candidate was a lookalike.
+- 29 rejected. **11 pages deleted:** 30890 28→19 (repeats of the 1813 setting), 47468 68→66. Ids in `importer/review/deleted_dedup_mil.json`, [deleted, kept] pairs in `importer/review/dedup_mil_pairs.json`.
