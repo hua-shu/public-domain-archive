@@ -934,7 +934,42 @@ TYPE_BOOKS = [  # (Internet Archive identifier, short title, publisher)
     ('b1860921', 'Bodoni: Schriften', 'Bauersche Giesserei, Frankfurt'),
     # reportonlegaled00educgoog (catalogued on IA as "Fred Farrar's type book") was dropped: the scan is an 1893 report on legal education.
     ('McGillLibrary-rbsc_fournier-specimen_colgate-III-monotype-19142', 'Fournier, a specimen of a classic old face', 'Lanston Monotype Corporation'),
+    # Fourth IA batch (2026-12-07), codes N01–N23 in importer/review/new_books.txt.
+    ('bub_gb_6_ZPPRsYGnwC', 'Saggio dei nuovi caratteri', 'Tipografia Paroni'),
+    ('bub_gb_DFJFNmN7TToC', 'Saggio dei caratteri esistenti nella stamperia', 'Niccolò Conti, Florence'),
+    ('bub_gb_dM_06KiC1SYC', 'Saggio di caratteri, ornati, e vignette', 'Carlo Cataneo'),
+    ('TO0E061566', 'Saggio di caratteri', 'Fonderia Reale, Turin'),
+    ('bub_gb_q9XS5uqfmaEC', 'Saggio dei caratteri, fregi, ed altri ornamenti tipografici', 'Francesco Cartallier, Padua'),
+    ('b29312942', 'Saggio di caratteri e fregi', 'Giuseppe Antonelli, Venice'),
+    ('bub_gb_0yhZN4ALPQ0C', 'Saggio di nuovi caratteri', 'Francesco Solazzo e compagni'),
+    ('bub_gb_NdVBRQVdtRgC', 'Saggio di caratteri e fregi', 'Stamperia G. Reali'),
+    ('TO00772949', 'Campionario: caratteri e fregi', 'Tipografia Priulla, Palermo'),
+    ('bub_gb_FA8_AAAAcAAJ', 'Proben von Buchdruck-Lettern', 'R. Decker, Berlin'),
+    ('bub_gb_OkU-AAAAcAAJ', 'Schriftgiesserei, Schriftschneiderei und Graviranstalt', 'Eduard Haenel, Berlin'),
+    ('bub_gb_SUU-AAAAcAAJ', 'Neue Polytypen', 'Eduard Haenel, Berlin'),
+    ('schriftproben00benj', 'Schrift-Proben', 'Benjamin Krebs Nachfolger, Frankfurt'),
+    ('neuheiten-haassche-schriftgiesserei', 'Neuheiten', 'Haassche Schriftgiesserei, Münchenstein'),
+    ('specimendescarac00johe', 'Specimen des caractères de la fonderie de N. P. Gando', 'Joh. Enschedé en Zonen, Haarlem'),
+    ('WarneryFreresDigney1875SpecimenNYP', 'Specimen', 'Fonderie Warnery Frères, Paris'),
+    ('bub_gb_tZSwzg6-nnsC', 'The Specimen Book of Types', 'Austin Letter Foundry, London'),
+    ('specimenssomepr00pardgoog', 'Specimens of some of the printing types for book-work', 'Reed and Pardon, London'),
+    ('specimensprinti00ltdgoog', 'Specimens of printing types, Michaelmas 1883', 'A. R. Mowbray & Co., Oxford'),
+    ('specimenscontain00bost', 'Specimens', 'Boston Type and Stereotype Foundry'),
+    ('ldpd_17347909_000', 'Catalogue of printing types for amateur printers', 'New England Type Foundry, Boston'),
+    # bub_gb_-PdBAAAAYAAJ (Bruce, c. 1870) left out: same plates as bub_gb_sPFBAAAAYAAJ (111 of 248 pages match).
+    ('specimenbookofel00paci', 'Specimen book of electrotypes', 'Pacific Press Publishing Co., Oakland'),
+    ('seibundo1903specimen', 'Type specimens (活版見本帖)', 'Seibundo, Tokyo'),
 ]
+NEW_IA_COLLECTION = {
+    **{i: "european" for i in ("bub_gb_6_ZPPRsYGnwC", "bub_gb_DFJFNmN7TToC", "bub_gb_dM_06KiC1SYC", "TO0E061566",
+                               "bub_gb_q9XS5uqfmaEC", "b29312942", "bub_gb_0yhZN4ALPQ0C", "bub_gb_NdVBRQVdtRgC",
+                               "TO00772949", "bub_gb_FA8_AAAAcAAJ", "bub_gb_OkU-AAAAcAAJ", "bub_gb_SUU-AAAAcAAJ",
+                               "schriftproben00benj", "neuheiten-haassche-schriftgiesserei", "specimendescarac00johe",
+                               "WarneryFreresDigney1875SpecimenNYP", "bub_gb_tZSwzg6-nnsC", "specimenssomepr00pardgoog",
+                               "specimensprinti00ltdgoog")},
+    **{i: "foundries" for i in ("specimenscontain00bost", "ldpd_17347909_000")},
+    **{i: "printers" for i in ("specimenbookofel00paci", "seibundo1903specimen")},
+}
 EUROPEAN_IA_BOOKS = ("b30530398", "ldpd_13600570_000", "ldpd_15523561_000", "21499", "lelivrettypograp00fond",
                      "SpecimenOfPrintingTypes", "b2874231x", "SpecimenOfPlainOrnamentalTypes",
                      "McGillLibrary-108933-462", "McGillLibrary-119216-1497", "neues-schmuck-material-bruder-butter")
@@ -998,6 +1033,7 @@ BOOK_COLLECTION = {
     **{i: "european" for i in EUROPEAN_IA_BOOKS},
     **{i: "european" for i in ST_BRIDE_BOOKS},
     **MORE_IA_COLLECTION,
+    **NEW_IA_COLLECTION,
 }
 # Type specimen books scanned by the Library of Congress (found by searching
 # loc.gov/books, Dec 2026). Books already imported from the Internet Archive are
