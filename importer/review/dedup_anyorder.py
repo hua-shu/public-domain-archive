@@ -1,13 +1,18 @@
 """Find repeated pages between books whose page order differs (ATF catalogues, 2026-12-07).
-  python3 -I dedup_anyorder.py live.json out.json [min_score]   (live.json from dedup_getbooks.py)
+  python3 -I dedup_anyorder.py live.json out.json [min_score] [--within]   (live.json from dedup_getbooks.py)
+--within compares pages of the same book instead (repeats inside one book). Thumbs are looked up in
+ia_thumbs200/, then loc_thumbs200/, then any folders in $EXTRA_THUMBS (colon-separated).
 Each 200px thumb in ia_thumbs200/ is cropped to its printed area. Candidates come from a 64-row ink-profile
 sign hash (4 bands of 16 bits; pages sharing a band are compared). Each candidate is scored by the
 correlation of 24x32 grayscale miniatures (shift +-1) times the row-profile correlation. Writes
-[[id_a, id_b, score], ...] for pages in different books, best first. Candidates must be checked by eye."""
+[[id_a, id_b, score], ...] for pages in different books (same book with --within), best first. Candidates must be checked by eye."""
 import json, sys, collections
 from PIL import Image, ImageOps
-T = str(__import__("pathlib").Path(__file__).parent / "ia_thumbs200") + "/"
-live = json.load(open(sys.argv[1])); MIN = float(sys.argv[3]) if len(sys.argv) > 3 else 0.8
+import os
+S = str(__import__("pathlib").Path(__file__).parent) + "/"
+TD = [S + "ia_thumbs200/", S + "loc_thumbs200/"] + [d.rstrip("/") + "/" for d in os.environ.get("EXTRA_THUMBS", "").split(":") if d]
+WITHIN = "--within" in sys.argv; args = [a for a in sys.argv if a != "--within"]
+live = json.load(open(args[1])); MIN = float(args[3]) if len(args) > 3 else 0.8
 W, H = 24, 32
 
 
@@ -17,7 +22,10 @@ def norm(v):
 
 
 def feat(i):
-    try: im = Image.open(T + i.replace(":", "_").replace("/", "_") + ".jpg").convert("L")
+    f = i.replace(":", "_").replace("/", "_") + ".jpg"
+    t = next((d + f for d in TD if os.path.exists(d + f)), None)
+    if not t: return None
+    try: im = Image.open(t).convert("L")
     except Exception: return None
     w, h = im.size
     im = ImageOps.autocontrast(im.crop((int(w * .06), int(h * .04), int(w * .94), int(h * .96))))
@@ -48,7 +56,7 @@ for L in bands.values():
     if len(L) > 400: continue  # blank-ish or plain pages
     for x in range(len(L)):
         for y in range(x + 1, len(L)):
-            if F[L[x]][0] != F[L[y]][0]: cand.add((L[x], L[y]) if L[x] < L[y] else (L[y], L[x]))
+            if (F[L[x]][0] == F[L[y]][0]) == WITHIN: cand.add((L[x], L[y]) if L[x] < L[y] else (L[y], L[x]))
 print("candidates", len(cand), flush=True)
 dot = lambda p, q: sum(a * c for a, c in zip(p, q))
 out = []
@@ -57,6 +65,6 @@ for a, c in cand:
     if rs < MIN: continue
     ms = max(dot(F[a][2], s) for s in F[c][3])
     if ms * rs >= MIN * MIN: out.append([a, c, round(ms * rs, 3)])
-out.sort(key=lambda x: -x[2]); json.dump(out, open(sys.argv[2], "w"))
+out.sort(key=lambda x: -x[2]); json.dump(out, open(args[2], "w"))
 bp = collections.Counter(tuple(sorted((F[a][0], F[c][0]))) for a, c, _ in out)
 print("pairs", len(out)); [print(n, p) for p, n in bp.most_common(60)]
