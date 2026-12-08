@@ -1802,6 +1802,117 @@ def fetch_mdz_typography(limit: int) -> Iterator[dict]:
         print(f"  {bsb}: {len(canvases)} pages")
 
 
+# ------------------------------------------------------------------ Polona (Biblioteka Narodowa, Warsaw)
+# Polona (polona.pl) has no robots.txt restrictions. Each page has a IIIF Image API 3 service; only those
+# URLs are stored. A book is imported only if Polona marks it not copyright-protected with license
+# "Domena Publiczna" (public domain) -> PDM-1.0. Found by searches on 2026-12-08; see HANDOFF.
+POLONA_BOOKS = [  # (Polona object id, short title, publisher, year); codes P01–P48 in this order
+    # Left out (2026-12-08): Bank Polski 1828, Drukarnia Uniwersytecka 1841, Kurjer Warszawski 1882, Anczyc 1884,
+    # Związkowa 1896, Wzory czcionek 1903, Wzory pism 1912, Wierzbicki 1914 and Drukarnia Państwowa 1925 are already
+    # live from Wikimedia Commons (page uploads of these same Polona scans); Tauchnitz 1825 is the same edition as IA 6170_20220802.
+    ('5192529f-d216-4e49-9678-463f686887ef', 'Specimen characterum seu typorum Latinorum', 'unknown printer', 1671),
+    ('4169c7b6-ec71-407b-90c7-0fb381110054', 'Specimen characterum seu typorum Latinorum (second copy)', 'unknown printer', 1671),
+    ('adf37e5d-76c3-44a3-b948-899cfca054b4', "Feuille d'épreuve No. 8", 'Fonderie J. Pinard, Paris', 1826),
+    ('ff48b9f4-6116-47b6-8cba-e094a9837f82', "Feuille d'épreuve No. 7", 'Fonderie J. Pinard, Paris', 1826),
+    ('047baf7c-c3a8-4714-913d-4ed2ce671656', 'Proben von englischen Antiqua- und Cursiv-Schriften', 'Karl Tauchnitz, Leipzig', 1827),
+    ('b40dea40-976f-4f3e-a750-3b87f9f60df1', 'Schriftproben', 'Breitkopf & Härtel, Leipzig', 1830),
+    ('88a0a446-14e9-4589-b6a7-53f4135bb27b', 'Wzory pism polskich i niemieckich oraz winiet', 'Drukarnia Józefa Czecha, Kraków', 1840),
+    ('36f9b590-46fc-4656-864a-126c6df39f07', "Notice sur les types étrangers du spécimen de l'Imprimerie royale", 'Imprimerie royale, Paris', 1847),
+    ('4b23c753-983d-4f4f-906b-40c7ca66273e', 'Wzory pism polskich i niemieckich oraz drzeworytów', 'Drukarnia Józefa Czecha, Kraków', 1850),
+    ('00fa19ee-95c5-4912-8cd8-0adb5f2b1333', 'Wzory pism', 'Drukarnia J. Bensdorfa, Warszawa', 1861),
+    ('8ccd51ee-ce43-41d5-99df-4a7f23673e0e', 'Wzory pism', 'Drukarnia Uniwersytetu Jagiellońskiego, Kraków', 1869),
+    ('e26424be-f710-49f3-bcbc-b18ce32fa866', 'Spécimen des caractères', 'Imprimerie parisienne Dufour et Cie, Paris', 1870),
+    ('700aeb6c-1099-4556-af66-2da06bba4d90', 'Dopełnienie wzorów pism: litery afiszowe', 'Drukarnia Józefa Czecha, Kraków', 1876),
+    ('1689a114-ee16-471f-ae3e-62f9207fe0eb', 'Schriftproben', 'Schriftgiesserei A. Numrich & Co, Leipzig', 1887),
+    ('a97bac6b-86c9-4c1d-a3da-d32620b38605', 'Orientalia: spécimens des caractères', 'Imprimerie catholique, Beyrouth', 1890),
+    ('620af6bf-739c-4c9e-a645-c7f5b9dfe5c3', 'Die Schriftgiesserei Benjamin Krebs Nachfolger', 'Benjamin Krebs Nachfolger, Frankfurt', 1893),
+    ('7b811ae0-a32d-40f8-954a-7b6954d0bc2d', 'Wzory pism drukarni', 'unknown Polish printer', 1895),
+    ('f75b3f2f-a0e1-4193-921c-aca8d619a5dd', 'Musterbuch', 'Ferd. Theinhardt Schriftgiesserei, Berlin', 1896),
+    ('76c47d89-fd04-4a8d-83b1-cdae78bc7641', 'Wzory pism', 'Drukarnia Narodowa, Kraków', 1900),
+    ('2c1bca8d-4606-4620-a486-4b3eb3c3c780', 'Odlewnia czcionek', 'Jan Jeżyński, Warszawa', 1900),
+    ('20758c56-b287-4574-9bc9-9aaa7fe77aec', 'Vignetten, 2. Folge', 'Schriftgiesserei F. A. Brockhaus, Leipzig', 1900),
+    ('67ae3b63-dde4-4d96-91b7-d57dbee193c2', 'Wzory pism niemieckich (Liturgisch, Unger-Fraktur, Kleukens-Fraktur …)', 'unknown printer', 1900),
+    ('e954048c-d77e-4714-84cd-144ac33f9083', 'Schriftgiesserei und Messinglinienfabrik', 'D. Stempel AG, Frankfurt', 1910),
+    ('be623a95-deb1-4346-bfe1-252f3ce89e60', 'Glass-Antiqua', 'unknown German foundry', 1913),
+    ('463ade17-6dab-4c75-b58a-7e083ad6c9e4', 'Wzory pism', 'Warszawska Drukarnia Wydawnicza, Warszawa', 1919),
+    ('4e66ab82-09b1-4d70-a812-5e97e964089f', 'Wzory czcionek', 'Pomorska Drukarnia Rolnicza, Toruń', 1923),
+    ('6e4c66e1-ec42-4317-a575-a7e5a478f52f', 'Wzory pism', 'Drukarnia Ziemi Kaliskiej, Kalisz', 1925),
+    ('49664492-8125-4db9-97c3-486b46a30197', 'Wzory pism i ornamentów', 'unknown Polish printer', 1925),
+    ('b52dbbd0-61b6-442e-a0b6-62a5bb6744a0', 'Wzory czcionek maszynowych', 'unknown Polish printer', 1926),
+    ('17d6cea9-cc2a-4c98-bd87-ebc2c29b2d22', 'Wzory pism', 'Drukarnia Mazowiecka, Warszawa', 1929),
+    ('9f560136-f3b6-4e8c-9325-7950a96640b3', 'Wzory czcionek', 'Drukarnia Mazowiecka, Warszawa', 1929),
+    ('6ebdbba9-6a1f-49fe-9f81-0b1aa61ff17a', 'Wzory pism i ornamentów', 'Drukarnia Zorza, Wilno', 1929),
+    ('a6c3bc9e-d2e6-4944-8808-2ae3621de9d7', 'Odlewnia czcionek, fabryka linij mosiężnych', 'Jan Idźkowski i S-ka, Warszawa', 1930),
+    ('c10ae43b-28c9-4026-9d98-8f5aaf064a28', 'Katalog Odlewni Czcionek', 'E. i Dr. K. Koziańscy (dawniej S. Orgelbrand Synowie), Warszawa', 1930),
+    ('3d40b30d-e8d7-4e90-88a0-ea2268895259', 'Wzory czcionek', 'Drukarnia Techniczna, Warszawa', 1933),
+    ('69f9379b-090a-402f-a61d-645956b7a61a', 'Wzory pism drukarni', 'unknown Polish printer', 1933),
+    ('b1bef7b7-c4fb-498d-a981-0f5746328944', 'Wzory czcionek i ornamentów', 'Drukarnia Współczesna, Warszawa', 1934),
+    ('09d44a39-58d5-4b9b-ac8d-f807866f4e3d', 'Pisma, linje, ornamenty', 'Odlewnia Czcionek Stanisława Jeżyńskiego, Warszawa', 1935),
+    ('f6e27cb4-15fb-45a6-9df1-2c1008468313', 'Wzory czcionek ręcznych i maszynowych', 'F. Wyszyński, Warszawa', 1936),
+    ('aa80f183-176a-440f-87e0-effbb12c720f', 'Wzory czcionek', 'Drukarnia Uniwersytetu Jagiellońskiego, Kraków', 1936),
+    ('1ac7cbe3-3a5e-4bed-97f3-5e4f78e169b5', 'Wzory czcionek', 'Drukarnia Uniwersytetu Jagiellońskiego, Kraków', 1937),
+    ('37f2eee7-41a9-422c-bf41-a8699a75a178', 'Wzory czcionek', 'Jan Idźkowski i S-ka, Warszawa', 1937),
+    ('357e1beb-5731-45e3-94cf-714d63fee3d8', 'Wzory czcionek', 'Drukarnia Przemysłowa, Warszawa', 1938),
+    ('46d87492-6a19-41c1-bf57-23198c3704d6', 'Wzory czcionek', 'unknown Polish printer', 1941),
+    ('ebe8a626-8b11-4a8c-905a-7e50f1d5905d', 'Wzory pism', 'Drukarnia Naukowa TNW, Warszawa', 1947),
+    ('3673cb0c-4af9-4b05-a364-d48a89af9163', 'Wzory pism, linii, obwódek, ornamentów i różnych znaków', 'unknown Polish printer', 1948),
+    ('0a9b6a7b-31f7-4a61-afe5-b7192ef3d4cc', 'Wzory pism', 'unknown Polish printer', 1948),
+    ('20a48d53-0033-44b3-9a09-f861d3165fa1', 'Wzory pism', 'Spółdzielnia Wydawnicza Wiedza', 1948),
+]
+
+
+def fetch_polona_typography(limit: int) -> Iterator[dict]:
+    got = 0
+    only = {b for b in os.environ.get("TYPE_BOOKS_ONLY", "").split(",") if b}
+    api = "https://polona.pl/api"
+    for oid, short, publisher, year in POLONA_BOOKS:
+        if only and oid not in only:
+            continue
+        try:
+            meta = http("GET", f"{api}/search-service/search/{oid}")
+            contents = http("GET", f"{api}/library-object-query/digital-objects/{oid}/contents")
+        except RuntimeError as e:
+            print(f"  skip {oid}: {e}", file=sys.stderr)
+            continue
+        attrs = meta.get("attributes") or {}
+        lic = ((attrs.get("licenseName") or {}).get("stringValue") or "")
+        if contents.get("copyrightProtected") or (attrs.get("copyrightProtected") or {}).get("boolValue") \
+                or lic != "Domena Publiczna":
+            print(f"  skip {oid}: rights unclear ({lic!r})", file=sys.stderr)
+            continue
+        pages = [c for pg in contents.get("pages") or [] if pg.get("isDefault")
+                 for c in pg.get("content") or [] if c.get("iiifImageAPIManifest")]
+        book = f"{short} ({year})"
+        for i, c in enumerate(pages):
+            service = c["iiifImageAPIManifest"].rsplit("/info.json", 1)[0]
+            yield {
+                "id": f"polona:{oid}/{i + 1}",
+                "source": "polona",
+                "source_id": f"{oid}/{i + 1}",
+                "source_url": f"https://polona.pl/preview/{oid}",
+                "license": "PDM-1.0",
+                "title": f"{book}, p. {i + 1}",
+                "artist": publisher,
+                "date_text": str(year),
+                "year_start": year,
+                "medium": "type specimen book",
+                "collection": "european",
+                "book_id": f"polona:{oid}",
+                "page_no": i + 1,
+                "classification": "typography",
+                "thumb_url": f"{service}/full/!400,400/0/default.jpg",
+                "image_url": f"{service}/full/!1200,1200/0/default.jpg",
+                "colors": None,
+                "description": None,
+                "type_classes": [],
+            }
+            got += 1
+            if got >= limit:
+                return
+        print(f"  {oid}: {len(pages)} pages")
+        time.sleep(0.5)
+
+
 # --------------------------------------------------------------------------- main
 
 FETCHERS = {
@@ -1814,6 +1925,7 @@ FETCHERS = {
     "loc_typography": lambda limit, refresh: fetch_loc_typography(limit),
     "commons_typography": lambda limit, refresh: fetch_commons_typography(limit),
     "mdz_typography": lambda limit, refresh: fetch_mdz_typography(limit),
+    "polona_typography": lambda limit, refresh: fetch_polona_typography(limit),
 }
 
 
@@ -1822,11 +1934,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--limit", type=int, default=int(os.environ.get("IMPORT_LIMIT", 2000)),
                     help="max items per museum (default 2000, env IMPORT_LIMIT)")
-    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography,mdz_typography")
+    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography,mdz_typography,polona_typography")
     ap.add_argument("--refresh", action="store_true", help="re-download cached NGA data files")
     ap.add_argument("--batch", type=int, default=500, help="upsert batch size")
     ap.add_argument("--dry-run", metavar="FILE", help="write JSONL to FILE instead of Supabase")
-    ap.add_argument("--books", help="typography / mdz_typography: only these Internet Archive or BSB ids (comma list). Use it when adding\n"
+    ap.add_argument("--books", help="typography / mdz_typography / polona_typography: only these Internet Archive, BSB or Polona ids (comma list). Use it when adding\n"
                     "books: re-importing every book would bring back pages deleted in review.")
     args = ap.parse_args()
     if args.books:

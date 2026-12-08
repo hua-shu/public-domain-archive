@@ -14,6 +14,7 @@
     ia: "Internet Archive",
     commons: "Wikimedia Commons",
     mdz: "Bayerische Staatsbibliothek (MDZ)",
+    polona: "Polona (Biblioteka Narodowa)",
   };
   const LICENSES = {
     "CC0-1.0": ["CC0 — public domain", "https://creativecommons.org/publicdomain/zero/1.0/"],
