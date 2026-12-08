@@ -36,3 +36,18 @@ GROUPS = [
         "Constructivism", "surrealism", "New Objectivity", "magic realism", "Art Deco", "Harlem Renaissance",
         "pop art", "hard-edge painting"]),
 ]
+
+# Years each chip's movement was active. apply.py drops a chip for an artist whose working life
+# (birth + 18 to death) never overlaps it: this catches Wikidata slips such as Laura Alma-Tadema under
+# Dutch Golden Age, Hokusai under Japonisme, the Index of American Design's Edward L. Loper under
+# Impressionism, and 17th-century French "Classicism" landing in Neoclassicism.
+WINDOWS = {"gothic": (1150, 1500), "renaissance": (1400, 1620), "mannerism": (1510, 1620), "baroque": (1580, 1760),
+    "dutch-golden-age": (1580, 1720), "rococo": (1710, 1800), "neoclassicism": (1750, 1860),
+    "romanticism": (1770, 1870), "academic": (1800, 1920), "realism": (1830, 1940), "barbizon": (1820, 1900),
+    "hague": (1850, 1920), "hudson-river": (1820, 1900), "pre-raphaelite": (1840, 1920), "orientalism": (1680, 1930),
+    "aestheticism": (1860, 1910), "impressionism": (1860, 1930), "post-impressionism": (1880, 1930),
+    "symbolism": (1860, 1930), "japonisme": (1856, 1930), "ukiyo-e": (1650, 1960), "art-nouveau": (1870, 1920),
+    "ashcan": (1895, 1945), "expressionism": (1900, 1960), "pictorialism": (1850, 1935), "modernism": (1900, 1980)}
+
+# Per-artist fixes the date rule can't catch: Wikidata qid -> chips to drop.
+OVERRIDES = {}
