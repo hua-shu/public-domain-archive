@@ -9,7 +9,15 @@ f = S / sys.argv[1]; ids = json.load(open(f))
 gone = set()
 for g in glob.glob(str(S / "deleted_*.json")):
     if Path(g) != f: gone |= set(json.load(open(g)))
-ids = [i for i in dict.fromkeys(ids) if i not in gone]; json.dump(ids, open(f, "w"))
+ids = list(dict.fromkeys(ids))
+# Some ids recorded in other deleted_*.json files were restored later (e.g. deleted_classify_remove.json),
+# so only skip a recorded id if it is really gone from the table.
+rec = [i for i in ids if i in gone]; live = set()
+for i in range(0, len(rec), 40):
+    q = "in.(" + ",".join('"%s"' % x for x in rec[i:i + 40]) + ")"
+    live |= {r["id"] for r in json.loads(urllib.request.urlopen(urllib.request.Request(
+        f"{U}/rest/v1/items?select=id&id={urllib.parse.quote(q)}", headers={"apikey": K, "Authorization": "Bearer " + K}), timeout=60).read())}
+ids = [i for i in ids if i not in gone or i in live]; json.dump(ids, open(f, "w"))
 n = 0
 for i in range(0, len(ids), 50):
     q = "in.(" + ",".join('"%s"' % x for x in ids[i:i + 50]) + ")"
