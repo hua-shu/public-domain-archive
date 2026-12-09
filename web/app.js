@@ -36,7 +36,7 @@
   };
 
   const ERA_LABELS = { ",1699": "Before 1700", "1700,1799": "1700s", "1800,1899": "1800s", "1900,1950": "1900 to 1950", "1951,": "After 1950" };
-  const TYPE_CLASS_LABELS = {"blackletter": "Blackletter", "oldstyle": "Oldstyle serif", "transitional": "Transitional serif", "modern": "Modern serif (Didone)", "slab": "Slab serif", "grotesque": "Grotesque sans", "geometric": "Geometric sans", "humanist": "Humanist sans", "engraved": "Copperplate & engravers", "script": "Script", "display": "Display & decorative", "ornament": "Ornaments, borders & initials", "other": "Other", "images": "Images"};
+  const TYPE_CLASS_LABELS = {"blackletter": "Blackletter", "oldstyle": "Oldstyle serif", "transitional": "Transitional serif", "modern": "Modern serif (Didone)", "slab": "Slab serif", "grotesque": "Grotesque sans", "geometric": "Geometric sans", "humanist": "Humanist sans", "engraved": "Copperplate & engravers", "script": "Script", "display": "Display & decorative", "ornament": "Ornaments & borders", "initials": "Initials & decorated letters", "other": "Other", "images": "Images"};
   // Pictorial pages (stock cuts, emblems, seals) carry only "images" and stay hidden until that chip is on.
   const DEFAULT_TYPE_CLASSES = Object.keys(TYPE_CLASS_LABELS).filter((c) => c !== "images");
   const COLLECTION_LABELS = {"atf": "American Type Founders", "wood": "Wood type", "foundries": "Other American foundries", "linotype": "Linotype", "printers": "Printers' type books", "european": "European foundries & printers", "lettering": "Alphabets & writing books"};

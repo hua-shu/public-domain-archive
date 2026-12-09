@@ -1165,7 +1165,8 @@ TYPE_CLASSES = {  # slug -> label shown on the site
     "engraved": "Copperplate & engravers",
     "script": "Script",
     "display": "Display & decorative",
-    "ornament": "Ornaments, borders & initials",
+    "ornament": "Ornaments & borders",
+    "initials": "Initials & decorated letters",
 }
 TYPEFACE_CLASS_NAMES = {
     "blackletter": [
