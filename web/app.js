@@ -9,7 +9,7 @@
     rijks: "Rijksmuseum",
     wellcome: "Wellcome Collection",
     loc: "Library of Congress",
-    si: "Smithsonian",
+    si: "Cooper Hewitt, Smithsonian",
     nypl: "New York Public Library",
     ia: "Internet Archive",
     commons: "Wikimedia Commons",
@@ -17,6 +17,7 @@
     polona: "Polona (Biblioteka Narodowa)",
     newberry: "Newberry Library",
     bpl: "Boston Public Library",
+    met: "The Metropolitan Museum of Art",
   };
   const LICENSES = {
     "CC0-1.0": ["CC0 — public domain", "https://creativecommons.org/publicdomain/zero/1.0/"],
@@ -38,7 +39,7 @@
   const TYPE_CLASS_LABELS = {"blackletter": "Blackletter", "oldstyle": "Oldstyle serif", "transitional": "Transitional serif", "modern": "Modern serif (Didone)", "slab": "Slab serif", "grotesque": "Grotesque sans", "geometric": "Geometric sans", "humanist": "Humanist sans", "engraved": "Copperplate & engravers", "script": "Script", "display": "Display & decorative", "ornament": "Ornaments, borders & initials", "other": "Other", "images": "Images"};
   // Pictorial pages (stock cuts, emblems, seals) carry only "images" and stay hidden until that chip is on.
   const DEFAULT_TYPE_CLASSES = Object.keys(TYPE_CLASS_LABELS).filter((c) => c !== "images");
-  const COLLECTION_LABELS = {"atf": "American Type Founders", "wood": "Wood type", "foundries": "Other American foundries", "linotype": "Linotype", "printers": "Printers' type books", "european": "European foundries & printers"};
+  const COLLECTION_LABELS = {"atf": "American Type Founders", "wood": "Wood type", "foundries": "Other American foundries", "linotype": "Linotype", "printers": "Printers' type books", "european": "European foundries & printers", "lettering": "Alphabets & writing books"};
   // Art movements (Art section), from the artists' Wikidata movements; see importer/movements/groups.py.
   const MOVEMENT_LABELS = {"gothic": "Gothic", "renaissance": "Renaissance", "mannerism": "Mannerism", "baroque": "Baroque", "dutch-golden-age": "Dutch Golden Age", "rococo": "Rococo", "neoclassicism": "Neoclassicism", "romanticism": "Romanticism", "academic": "Academic art", "realism": "Realism", "barbizon": "Barbizon School", "hague": "Hague School", "hudson-river": "Hudson River School", "pre-raphaelite": "Pre-Raphaelites", "orientalism": "Orientalism", "aestheticism": "Aestheticism", "impressionism": "Impressionism", "post-impressionism": "Post-Impressionism", "symbolism": "Symbolism", "japonisme": "Japonisme", "ukiyo-e": "Ukiyo-e", "art-nouveau": "Art Nouveau", "ashcan": "Ashcan School", "expressionism": "Expressionism", "pictorialism": "Pictorialism", "modernism": "Modernism"};
   // Painting colors (shown when the Painting chip is on); see importer/colors/.

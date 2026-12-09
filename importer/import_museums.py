@@ -1967,6 +1967,31 @@ def fetch_small_typography(limit: int) -> Iterator[dict]:
         }
 
 
+# ------------------------------------------------------------------ Writing books, alphabets and lettering
+# Cooper Hewitt (Smithsonian Open Access, CC0) and the Met (Open Access, CC0); picked and judged by eye on 2026-12-09
+# (see HANDOFF). The kept items, with their classes, are in lettering_items.json. Cooper Hewitt images are served by
+# the Smithsonian IIIF server (ids.si.edu); Met images are the Met's own web-large JPEGs. Nothing is copied.
+def fetch_lettering(limit: int) -> Iterator[dict]:
+    items = json.load(open(Path(__file__).parent / "lettering_items.json"))
+    for n, it in enumerate(items):
+        if n >= limit:
+            return
+        src, img = it["source"], it["image"]
+        if src == "si":
+            service = f"https://ids.si.edu/ids/iiif/{img}"
+            row_id, thumb, full = f"si:{img}", f"{service}/full/!400,400/0/default.jpg", f"{service}/full/!1200,1200/0/default.jpg"
+        else:
+            row_id, thumb, full = f"met:{it['object']}/{it['page']}" if it.get("multi") else f"met:{it['object']}", img, img
+        yield {
+            "id": row_id, "source": src, "source_id": img if src == "si" else row_id[4:], "source_url": it["url"],
+            "license": "CC0-1.0", "title": it["title"], "artist": it["artist"], "date_text": it["date_text"],
+            "year_start": it["year"], "medium": "lettering", "collection": "lettering",
+            "book_id": f"{src}:{it['book']}", "page_no": it["page"], "classification": "typography",
+            "thumb_url": thumb, "image_url": full, "colors": None, "description": None,
+            "type_classes": ["images"] if it["cls"] == "images" else [it["cls"]],
+        }
+
+
 # --------------------------------------------------------------------------- main
 
 FETCHERS = {
@@ -1981,6 +2006,7 @@ FETCHERS = {
     "mdz_typography": lambda limit, refresh: fetch_mdz_typography(limit),
     "polona_typography": lambda limit, refresh: fetch_polona_typography(limit),
     "small_typography": lambda limit, refresh: fetch_small_typography(limit),
+    "lettering": lambda limit, refresh: fetch_lettering(limit),
 }
 
 
@@ -1989,7 +2015,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--limit", type=int, default=int(os.environ.get("IMPORT_LIMIT", 2000)),
                     help="max items per museum (default 2000, env IMPORT_LIMIT)")
-    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography,mdz_typography,polona_typography,small_typography")
+    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography,mdz_typography,polona_typography,small_typography,lettering")
     ap.add_argument("--refresh", action="store_true", help="re-download cached NGA data files")
     ap.add_argument("--batch", type=int, default=500, help="upsert batch size")
     ap.add_argument("--dry-run", metavar="FILE", help="write JSONL to FILE instead of Supabase")
