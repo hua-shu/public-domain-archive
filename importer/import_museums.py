@@ -1913,6 +1913,60 @@ def fetch_polona_typography(limit: int) -> Iterator[dict]:
         time.sleep(0.5)
 
 
+# ------------------------------------------------------------------ Newberry Library and Boston Public Library
+# Single specimen images, picked and judged by eye on 2026-12-08 (see HANDOFF). Only IIIF URLs are stored.
+# Newberry: items in its "Type specimens" format marked "No Copyright - United States" (NoC-US); manifests at
+# collections.newberry.org/IIIF3/Presentation/Manifest/{id}. The 10 marked "Copyright Not Evaluated" (Morgan Press,
+# Tempo, Eden, Stymie, Phillips) and the 9 multi-page objects (their manifests list no pages) are left out.
+# Left out after review: the covers of A Book of Cuts and Roman Scherer, the Alphabetum arabicum and Lutetia title
+# pages, the Roman Scherer spread 10v-11r (repeats folios 10v and 11r), and Thorowgood's Four line pica Egyptian and
+# Five line pica No. 5 (already live as ia:5987_20220711/220 and ia:20264/48).
+# BPL (Digital Commonwealth, "No known copyright restrictions"): image 2 of commonwealth:6h444389x is blank.
+SMALL_ITEMS = [  # (source, image id, book key, page, title, artist, date_text, year, collection, type class)
+    ("newberry", "2KXJ8ZS8P88QQ", "bernhard", 1, "The Bernhard brushscript, cover", "Bauer Type Foundry, New York", "1928", 1928, "foundries", "script"),
+    ("newberry", "2KXJ8ZS8PJKCD", "bernhard", 2, "The Bernhard brushscript, spread", "Bauer Type Foundry, New York", "1928", 1928, "foundries", "script"),
+    ("newberry", "2KXJ8ZS8PJ4Z8", "atf-cuts", 1, "Catalogue of electrotyped cuts for various printing purposes, spread", "American Type Founders Company", "c. 1910s", 1910, "atf", "images"),
+    ("newberry", "2KXJ8ZS8PT561", "alphabetum-arabicum", 1, "Alphabetum arabicum, spread", "Typographia Medicea, Rome", "1592", 1592, "european", "other"),
+    ("newberry", "2KXJ8ZS8X4HE8", "roman-scherer", 1, "S.A. fabrique de caractères en bois, folio 6v", "Roman Scherer, Lucerne", "early 20th century", 1900, "wood", "display"),
+    ("newberry", "2KXJ8ZS8XV9SR", "roman-scherer", 2, "S.A. fabrique de caractères en bois, folio 10v", "Roman Scherer, Lucerne", "early 20th century", 1900, "wood", "display"),
+    ("newberry", "2KXJ8ZS8X4GMQ", "roman-scherer", 3, "S.A. fabrique de caractères en bois, folio 11r", "Roman Scherer, Lucerne", "early 20th century", 1900, "wood", "display"),
+    ("newberry", "2KXJ8ZS8W4SED", "roman-scherer", 4, "S.A. fabrique de caractères en bois, folio 12r", "Roman Scherer, Lucerne", "early 20th century", 1900, "wood", "display"),
+    ("newberry", "2KXJ8ZS8XDVYK", "caslon-wood", 1, "Specimens of wood letter, pp. 22-23", "H. W. Caslon & Co., London", "c. 1900", 1900, "wood", "display"),
+    ("newberry", "2KXJ8ZS8X8247", "caslon-wood", 2, "Specimens of wood letter, pp. 24-25", "H. W. Caslon & Co., London", "c. 1900", 1900, "wood", "display"),
+    ("newberry", "2KXJ8ZS8XVWEI", "caslon-wood", 3, "Specimens of wood letter, pp. 64-65", "H. W. Caslon & Co., London", "c. 1900", 1900, "wood", "display"),
+    ("newberry", "2KXJ8ZS8X71Q4", "caslon-wood", 4, "Specimens of wood letter, pp. 136-137", "H. W. Caslon & Co., London", "c. 1900", 1900, "wood", "display"),
+    ("newberry", "2KXJ8ZSS1UXQD", "encyclopedie", 1, "Encyclopédie, Imprimerie en lettres, pl. 1 (detail)", "Diderot and d'Alembert, Paris", "1769", 1769, "european", "images"),
+    ("newberry", "2KXJ8ZSSI3311", "monotype-alphabets", 1, "Alphabets for students of typography", "Monotype Corporation, London", "c. 1930s", 1930, "european", "display"),
+    ("newberry", "2KXJ8ZSSIZL9Q", "monotype-alphabets", 2, "Alphabets for students of typography", "Monotype Corporation, London", "c. 1930s", 1930, "european", "display"),
+    ("newberry", "2KXJ8ZSSI3HK2", "lutetia", 1, "Lutetia Romein & Cursief Serie 163, spread", "Joh. Enschedé en Zonen, Haarlem", "c. 1930", 1930, "european", "oldstyle"),
+    ("newberry", "2KXJ8ZSSI3LBQ", "lutetia", 2, "Lutetia Romein & Cursief Serie 163, spread", "Joh. Enschedé en Zonen, Haarlem", "c. 1930", 1930, "european", "oldstyle"),
+    ("newberry", "2KXJ8ZSSIOBDW", "cooper-black", 1, "Cooper Black type", "Barnhart Brothers & Spindler, Chicago", "c. 1922", 1922, "foundries", "display"),
+    ("bpl", "commonwealth:6h444390p", "6h444389x", 1, "Type specimens, sheet", "unknown printer", "c. 1834–1857", 1834, "printers", "modern"),
+]
+
+
+def fetch_small_typography(limit: int) -> Iterator[dict]:
+    for n, (src, img, book, page, title, artist, date_text, year, coll, cls) in enumerate(SMALL_ITEMS):
+        if n >= limit:
+            return
+        if src == "newberry":
+            service = f"https://collections.newberry.org/IIIF3/Image/{img}"
+            row_id, url, lic = f"newberry:{img}", f"https://collections.newberry.org/IIIF3/Presentation/Manifest/{img}", "NoC-US"
+            thumb, full = f"{service}/full/400,/0/default.jpg", f"{service}/full/1200,/0/default.jpg"  # level0: width-only sizes
+        else:
+            service = f"https://iiif.digitalcommonwealth.org/iiif/2/{img}"
+            row_id, url, lic = f"bpl:{img.split(':', 1)[1]}", f"https://www.digitalcommonwealth.org/search/commonwealth:{book}", "NKC"
+            thumb, full = f"{service}/full/!400,400/0/default.jpg", f"{service}/full/!1200,1200/0/default.jpg"
+        yield {
+            "id": row_id, "source": src, "source_id": img, "source_url": url, "license": lic,
+            "title": title, "artist": artist, "date_text": date_text, "year_start": year,
+            "medium": "type specimen", "collection": coll, "book_id": f"{src}:{book}", "page_no": page,
+            "classification": "typography", "thumb_url": thumb, "image_url": full,
+            "colors": None, "description": None,
+            "type_classes": ["images"] if cls == "images" else [cls],
+        }
+
+
 # --------------------------------------------------------------------------- main
 
 FETCHERS = {
@@ -1926,6 +1980,7 @@ FETCHERS = {
     "commons_typography": lambda limit, refresh: fetch_commons_typography(limit),
     "mdz_typography": lambda limit, refresh: fetch_mdz_typography(limit),
     "polona_typography": lambda limit, refresh: fetch_polona_typography(limit),
+    "small_typography": lambda limit, refresh: fetch_small_typography(limit),
 }
 
 
@@ -1934,7 +1989,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--limit", type=int, default=int(os.environ.get("IMPORT_LIMIT", 2000)),
                     help="max items per museum (default 2000, env IMPORT_LIMIT)")
-    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography,mdz_typography,polona_typography")
+    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography,mdz_typography,polona_typography,small_typography")
     ap.add_argument("--refresh", action="store_true", help="re-download cached NGA data files")
     ap.add_argument("--batch", type=int, default=500, help="upsert batch size")
     ap.add_argument("--dry-run", metavar="FILE", help="write JSONL to FILE instead of Supabase")

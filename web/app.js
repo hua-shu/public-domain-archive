@@ -15,12 +15,16 @@
     commons: "Wikimedia Commons",
     mdz: "Bayerische Staatsbibliothek (MDZ)",
     polona: "Polona (Biblioteka Narodowa)",
+    newberry: "Newberry Library",
+    bpl: "Boston Public Library",
   };
   const LICENSES = {
     "CC0-1.0": ["CC0 — public domain", "https://creativecommons.org/publicdomain/zero/1.0/"],
     "PDM-1.0": ["Public Domain Mark", "https://creativecommons.org/publicdomain/mark/1.0/"],
     NKR: ["No known restrictions", "https://www.loc.gov/free-to-use/"],
     "PD-US": ["Public domain in the US", null],
+    "NoC-US": ["No copyright in the United States", "https://rightsstatements.org/vocab/NoC-US/1.0/"],
+    NKC: ["No known copyright restrictions", "https://rightsstatements.org/vocab/NKC/1.0/"],
     // BSB (MDZ) scans: the books are public domain; BSB asks that its scans not be used commercially.
     "NoC-NC-1.0": ["No copyright, non-commercial use only", "https://rightsstatements.org/vocab/NoC-NC/1.0/"],
     "CC-BY-NC-SA-4.0": ["CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"],
