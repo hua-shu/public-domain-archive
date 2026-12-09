@@ -1243,10 +1243,11 @@ TYPEFACE_CLASS_NAMES = {
         "Grecian", "Ronaldson Gothic", "Ringlet", "Mikado", "Taylor Gothic", "Bradley Outline", "Jenson Heavy",
     ],
     "ornament": [
-        "Border", "Ornament", "Initials", "Dingbats", "Flourishes", "Vignettes", "Corners+",
+        "Border", "Ornament", "Dingbats", "Flourishes", "Vignettes", "Corners+",
         "Brass Rule", "Rule Border", "Typecast Ornaments", "Decorative Material", "Florets", "Collins Florets",
         "Combination Border", "Combination Ornaments", "Baseball+", "Geometrical Border",
     ],
+    "initials": ["Initials", "Initial Letters", "Initialen", "Initiales", "Lettres ornées", "Inicjały"],
 }
 # Generic words: only count when no specific name on the page claims the class.
 _GENERIC_FACES = {"gothic", "antique", "script", "old style", "oldstyle", "modern", "cursive", "brush",
@@ -1980,7 +1981,9 @@ def fetch_lettering(limit: int) -> Iterator[dict]:
         src, img = it["source"], it["image"]
         if src == "si":
             service = f"https://ids.si.edu/ids/iiif/{img}"
-            row_id, thumb, full = f"si:{img}", f"{service}/full/!400,400/0/default.jpg", f"{service}/full/!1200,1200/0/default.jpg"
+            # ids.si.edu will not upscale: scans smaller than 1200 px (max_px) are served at full size.
+            big = "full" if it.get("max_px", 9999) < 1200 else "!1200,1200"
+            row_id, thumb, full = f"si:{img}", f"{service}/full/!400,400/0/default.jpg", f"{service}/full/{big}/0/default.jpg"
         else:
             row_id, thumb, full = f"met:{it['object']}/{it['page']}" if it.get("multi") else f"met:{it['object']}", img, img
         yield {
