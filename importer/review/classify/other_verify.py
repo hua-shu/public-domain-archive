@@ -77,7 +77,10 @@ def set_(k, overrides):
     for o in overrides:
         n, c = o.split(":"); cs = c.split("+")
         assert all(x in CLASSES for x in cs), c
-        for m in (range(int(n.split("-")[0]), int(n.split("-")[1]) + 1) if "-" in n else [int(n)]): ov[m] = cs
+        for m in (range(int(n.split("-")[0]), int(n.split("-")[1]) + 1) if "-" in n else [int(n)]):
+            if k > 1 and 1 <= m <= PER: m += PER * (k - 1)  # sheet position 1-15 -> global page number
+            assert PER * (k - 1) < m <= PER * k, f"page {m} is not on sheet {k}"
+            ov[m] = cs
     ch = 0
     for i, it in enumerate(items[PER * (k - 1): PER * k]):
         n = PER * (k - 1) + i + 1; v[it["id"]] = ov.get(n, it["cls"]); ch += v[it["id"]] != it["cls"]
