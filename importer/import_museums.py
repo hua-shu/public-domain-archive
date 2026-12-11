@@ -1983,6 +1983,69 @@ def fetch_harvard_typography(limit: int) -> Iterator[dict]:
         time.sleep(0.5)
 
 
+# ------------------------------------------------------------------ Wellcome Collection specimen books
+# Found in the 2026-12-10 source search (review/source_candidates_2026-12-10.json). Every item is marked PDM by
+# Wellcome. IIIF 3 manifests at iiif.wellcomecollection.org/presentation/v3/{bnumber}; only image-service URLs are
+# stored. Already live from other sources and left out: Fry 1785, Figgins 1834, Enschede 1768, Fournier's Manuel and
+# the Vatican Indice 1628. Left out because its images need a Wellcome sign-in (the image server answers 401):
+# Alphabetum Aethiopicum 1631 (cwrqbp65).
+WELLCOME_BOOKS = [  # (work id, short title, maker, date_text, year, collection)
+    ("jgbqykxe", "A specimen of printing types", "Alexander Wilson & Sons, Glasgow", "1783", 1783, "european"),
+    ("fs7bk7f6", "Specimen of printing types", "Stewart & Hutchison, Glasgow", "1833", 1833, "european"),
+    ("safjhvsj", "Specimens of black letter", "De Vinne Press, New York", "1887", 1887, "printers"),
+    ("jecv3wp9", "Test-types for the determination of the acuteness of vision", "H. Snellen; P. W. van de Weijer, Utrecht", "1862", 1862, "printers"),
+    ("bxdr8rbt", "A collection of facsimiles of the types, woodcuts and capital letters used by early printers", "London", "1840", 1840, "printers"),
+    ("zkruebta", "Alphabetum Graecum", "Typographia Sacrae Congregationis de Propaganda Fide, Rome", "1771", 1771, "european"),
+    ("p9ydtkvx", "Alphabetum Ibericum sive Georgianum", "Typographia Sacrae Congregationis de Propaganda Fide, Rome", "1629", 1629, "european"),  # catalogued as Alphabetum Hebraicum 1771, but the scans are the Georgian alphabet of 1629 (title page, p. 1)
+    ("pdjtszeg", "Alphabetum Armenum", "Typographia Sacrae Congregationis de Propaganda Fide, Rome", "1784", 1784, "european"),
+    ("axzxz2ua", "Alphabetum veterum Etruscorum", "Typographia Sacrae Congregationis de Propaganda Fide, Rome", "1771", 1771, "european"),
+]
+
+
+def fetch_wellcome_typography(limit: int) -> Iterator[dict]:
+    got = 0
+    for work, short, maker, date_text, year, coll in WELLCOME_BOOKS:
+        w = http("GET", f"{WELLCOME_WORKS}/{work}?include=items")
+        locs = [l for it in w.get("items") or [] for l in it.get("locations") or []
+                if (l.get("locationType") or {}).get("id") == "iiif-presentation"]
+        if not locs or (locs[0].get("license") or {}).get("id") not in ("pdm", "cc-0"):
+            print(f"  skip {work}: no open IIIF manifest", file=sys.stderr)
+            continue
+        man = http("GET", locs[0]["url"].replace("/presentation/v2/", "/presentation/v3/"))
+        book = f"{short} ({date_text})"; n = 0
+        for c in man.get("items") or []:
+            body = c["items"][0]["items"][0]["body"]
+            service = (body.get("service") or [{}])[0].get("id") or body["id"].rsplit("/full/", 1)[0]
+            n += 1
+            key = service.rsplit("/", 1)[-1].split(".")[0].lower()
+            yield {
+                "id": f"wellcome:{work}/{key}",
+                "source": "wellcome",
+                "source_id": f"{work}/{key}",
+                "source_url": f"https://wellcomecollection.org/works/{work}",
+                "license": "PDM-1.0",
+                "title": f"{book}, p. {n}",
+                "artist": maker,
+                "date_text": date_text,
+                "year_start": year,
+                "medium": "type specimen book",
+                "collection": coll,
+                "book_id": f"wellcome:{work}",
+                "page_no": n,
+                "classification": "typography",
+                "thumb_url": f"{service}/full/!400,400/0/default.jpg",
+                "image_url": f"{service}/full/!1200,1200/0/default.jpg",
+                "colors": None,
+                "description": None,
+                "type_classes": [],
+            }
+            got += 1
+            if got >= limit:
+                return
+        print(f"  {work}: {n} pages")
+        time.sleep(0.5)
+
+
 # ------------------------------------------------------------------ Newberry Library and Boston Public Library
 # Single specimen images, picked and judged by eye on 2026-12-08 (see HANDOFF). Only IIIF URLs are stored.
 # Newberry: items in its "Type specimens" format marked "No Copyright - United States" (NoC-US); manifests at
@@ -2078,6 +2141,7 @@ FETCHERS = {
     "mdz_typography": lambda limit, refresh: fetch_mdz_typography(limit),
     "polona_typography": lambda limit, refresh: fetch_polona_typography(limit),
     "harvard_typography": lambda limit, refresh: fetch_harvard_typography(limit),
+    "wellcome_typography": lambda limit, refresh: fetch_wellcome_typography(limit),
     "small_typography": lambda limit, refresh: fetch_small_typography(limit),
     "lettering": lambda limit, refresh: fetch_lettering(limit),
 }
@@ -2088,7 +2152,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--limit", type=int, default=int(os.environ.get("IMPORT_LIMIT", 2000)),
                     help="max items per museum (default 2000, env IMPORT_LIMIT)")
-    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography,mdz_typography,polona_typography,harvard_typography,small_typography,lettering")
+    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography,mdz_typography,polona_typography,harvard_typography,wellcome_typography,small_typography,lettering")
     ap.add_argument("--refresh", action="store_true", help="re-download cached NGA data files")
     ap.add_argument("--batch", type=int, default=500, help="upsert batch size")
     ap.add_argument("--dry-run", metavar="FILE", help="write JSONL to FILE instead of Supabase")
