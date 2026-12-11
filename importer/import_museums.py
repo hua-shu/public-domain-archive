@@ -1915,6 +1915,74 @@ def fetch_polona_typography(limit: int) -> Iterator[dict]:
         time.sleep(0.5)
 
 
+# ------------------------------------------------------------------ Harvard, Houghton Library (TypTS type specimens)
+# Found 2026-12-10 through the open LibraryCloud API (api.lib.harvard.edu/v2/items.json?shelfLocator=TypTS&inDRS=true).
+# IIIF 3 manifests at mps.lib.harvard.edu/iiif/3/URN-3:{urn}; images from the mps.lib.harvard.edu image service. Neither
+# host has robots rules; nrs.harvard.edu and viewer.lib.harvard.edu disallow bots, so they are only used as the
+# human-facing source_url. Harvard waives any copyright in its scans of public-domain works -> PDM-1.0.
+# Left out as already live: Caslon 1764, Fournier 1742, Bodoni Fregi 1771 and Manuale 1788, Haas Epreuves 1790.
+# Also left out: Depositio Cornuti 1655 (a play, not a specimen), Field & Tuer c. 1885 (cover only), Estimating for printers 1927.
+HARVARD_BOOKS = [  # (URNs, short title, maker, date_text, year, collection); codes H01-H13 in this order
+    (["FHCL.HOUGH:4737692", "FHCL.HOUGH:4737693"], "Type-specimen sheet of alphabets", "Giovanni Giorgio Trissino, Vicenza", "c. 1529", 1529, "european"),
+    (["FHCL.HOUGH:9889012", "FHCL.HOUGH:10085970"], "Alphabetum graecum regiis trium generum characteribus", "Robert Estienne, Paris", "1550", 1550, "european"),
+    (["FHCL.HOUGH:2913255"], "Kāfiyah (Arabic grammar)", "Typographia Medicea, Rome", "1592", 1592, "european"),
+    (["FHCL.HOUGH:37622312"], "Specimen characterum latinorum", "Johann Thomas Trattner, Vienna", "1759", 1759, "european"),
+    (["FHCL.HOUGH:11213551", "FHCL.HOUGH:11213552", "FHCL.HOUGH:11213553", "FHCL.HOUGH:11213554"], "Miscellanea Bodoniana", "Giambattista Bodoni, Parma", "c. 1771-1818", 1771, "european"),
+    (["FHCL.HOUGH:37622594"], "Specimen typorum Latinorum", "Johann Christian Dieterich, Göttingen", "1773", 1773, "european"),
+    (["FHCL.HOUGH:37622303"], "Schriftproben", "Gebrüder Gädicke, Weimar", "1799", 1799, "european"),
+    (["FHCL.HOUGH:27850047"], "Specimens of printing types and ornaments", "New England Type and Stereotype Foundry, Boston", "1851", 1851, "foundries"),
+    (["FHCL.HOUGH:11306303"], "Specimens of wood type, borders, rules", "Vanderburgh, Wells & Co., New York", "1872", 1872, "wood"),
+    (["FHCL.HOUGH:34850842"], "Specimen da Fundição Typographica Portuense", "Fundição Typographica Portuense, Porto", "1878", 1878, "european"),
+    (["FHCL.HOUGH:38475935"], "Album-spécimens des caractères en bois", "E. Ploquin, Bressuire", "c. 1883", 1883, "wood"),
+    (["FHCL.HOUGH:11306304"], "Specimens of wood type", "American Wood Type Co., South Windham, Conn.", "c. 1885", 1885, "wood"),
+    (["FHCL.HOUGH:4846228"], "The designing of this face of type (Cheltenham)", "Cheltenham Press, New York", "1905", 1905, "printers"),
+]
+
+
+def fetch_harvard_typography(limit: int) -> Iterator[dict]:
+    got = 0
+    for n, (urns, short, maker, date_text, year, coll) in enumerate(HARVARD_BOOKS, 1):
+        code = f"H{n:02d}"; services = []
+        for urn in urns:
+            try:
+                man = http("GET", f"https://mps.lib.harvard.edu/iiif/3/URN-3:{urn}")
+            except RuntimeError as e:
+                print(f"  skip {urn}: {e}", file=sys.stderr)
+                continue
+            for c in man.get("items") or []:
+                body = c["items"][0]["items"][0]["body"]
+                services.append((urn, (body.get("service") or [{}])[0].get("id") or body["id"].rsplit("/full/", 1)[0]))
+        book = f"{short} ({date_text})"
+        for i, (urn, service) in enumerate(services):
+            drs = service.rsplit(":", 1)[-1]
+            yield {
+                "id": f"harvard:{code}/{drs}",
+                "source": "harvard",
+                "source_id": f"{urns[0]}/{drs}",
+                "source_url": f"https://nrs.harvard.edu/urn-3:{urn}",
+                "license": "PDM-1.0",
+                "title": f"{book}, p. {i + 1}",
+                "artist": maker,
+                "date_text": date_text,
+                "year_start": year,
+                "medium": "type specimen book",
+                "collection": coll,
+                "book_id": f"harvard:{code}",
+                "page_no": i + 1,
+                "classification": "typography",
+                "thumb_url": f"{service}/full/!400,400/0/default.jpg",
+                "image_url": f"{service}/full/!1200,1200/0/default.jpg",
+                "colors": None,
+                "description": None,
+                "type_classes": [],
+            }
+            got += 1
+            if got >= limit:
+                return
+        print(f"  {code}: {len(services)} pages")
+        time.sleep(0.5)
+
+
 # ------------------------------------------------------------------ Newberry Library and Boston Public Library
 # Single specimen images, picked and judged by eye on 2026-12-08 (see HANDOFF). Only IIIF URLs are stored.
 # Newberry: items in its "Type specimens" format marked "No Copyright - United States" (NoC-US); manifests at
@@ -2009,6 +2077,7 @@ FETCHERS = {
     "commons_typography": lambda limit, refresh: fetch_commons_typography(limit),
     "mdz_typography": lambda limit, refresh: fetch_mdz_typography(limit),
     "polona_typography": lambda limit, refresh: fetch_polona_typography(limit),
+    "harvard_typography": lambda limit, refresh: fetch_harvard_typography(limit),
     "small_typography": lambda limit, refresh: fetch_small_typography(limit),
     "lettering": lambda limit, refresh: fetch_lettering(limit),
 }
@@ -2019,7 +2088,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--limit", type=int, default=int(os.environ.get("IMPORT_LIMIT", 2000)),
                     help="max items per museum (default 2000, env IMPORT_LIMIT)")
-    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography,mdz_typography,polona_typography,small_typography,lettering")
+    ap.add_argument("--sources", default="nga,cma", help="comma list: nga,cma,wellcome,rijks,loc,typography,loc_typography,commons_typography,mdz_typography,polona_typography,harvard_typography,small_typography,lettering")
     ap.add_argument("--refresh", action="store_true", help="re-download cached NGA data files")
     ap.add_argument("--batch", type=int, default=500, help="upsert batch size")
     ap.add_argument("--dry-run", metavar="FILE", help="write JSONL to FILE instead of Supabase")

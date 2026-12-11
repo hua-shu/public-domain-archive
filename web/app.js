@@ -18,6 +18,7 @@
     newberry: "Newberry Library",
     bpl: "Boston Public Library",
     met: "The Metropolitan Museum of Art",
+    harvard: "Houghton Library, Harvard",
   };
   const LICENSES = {
     "CC0-1.0": ["CC0 — public domain", "https://creativecommons.org/publicdomain/zero/1.0/"],
