@@ -638,5 +638,5 @@ Candidates are in `importer/review/source_candidates_2026-12-10.json`. Harvard h
 - **Dates set by hand** (`TYPE_BOOK_DATES`): Lister broadside "early 19th century" (1815); Universal book "c. 1910s" (1915). Both are estimates; the Universal book is PDM-marked on IA either way.
 - **Importer changes:** a one-page item (a broadside) is no longer skipped as a cover when it has no OCR text. `NO_FACE_TITLES` stops face-name title prefixes for the Universal book (its OCR gave junk like "Maker Series").
 - **Titles fixed live:** 108 Universal titles lost their junk prefixes, 13 Inland titles lost junk prefixes ("Complete Series", "Useful Series"…), and "Kenil Worth"/"Mcnally" became Kenilworth/McNally. A re-import of Inland would bring the 13 junk prefixes back.
-- **Rijksmuseum** (5 objects in the candidates file) is the only candidate source not imported.
+- **Rijksmuseum** (5 *letterproef* objects in the candidates file) was checked and **not imported** (2026-12-11): the records are CC0, but the images of all five are marked In Copyright (rightsstatements.org InC) and none has a digital image in the API. Four are by André van der Vossen (1893–1963) for Enschedé, 1903–1957; one is anonymous, 1950. Van der Vossen's work stays in copyright until 2034. All candidate sources from 2026-12-10 are now done.
 
