@@ -959,7 +959,24 @@ TYPE_BOOKS = [  # (Internet Archive identifier, short title, publisher)
     # bub_gb_-PdBAAAAYAAJ (Bruce, c. 1870) left out: same plates as bub_gb_sPFBAAAAYAAJ (111 of 248 pages match).
     ('specimenbookofel00paci', 'Specimen book of electrotypes', 'Pacific Press Publishing Co., Oakland'),
     ('seibundo1903specimen', 'Type specimens (活版見本帖)', 'Seibundo, Tokyo'),
+    # Fifth IA batch (2026-12-11), codes F01–F09 in this order. Left out of the 13 candidates:
+    # tdl.31401-a-specimen-of-printing-types (catalogued as Tamil; the scan is Caslon's 1796 specimen, already in),
+    # cihm_80801 (catalogued as Toronto Type Foundry brass type; the film is a 1901 Laval University guide),
+    # dli.bengal.10689.13643 (Archive's image server returns blank pages), gri_33125009575107 (same Goudy
+    # booklet as italianoldstylen00roge).
+    ('bim_eighteenth-century_a-specimen-of-some-of-th_hay-w-william_1780', 'A specimen of some of the printing types', 'W. Hay, printer, London'),
+    ('bim_eighteenth-century_a-specimen-of-some-of-th_alexander-wilson-and-son_1772', 'A specimen of some of the printing types', 'Alexander Wilson and Sons, St Andrews'),
+    ('McGillLibrary-rbsc_typographic-speciman-william-caxton_elfColgate6J646T551826-20498', 'Typographic specimen to the memory of William Caxton', 'J. Johnson, Apollo Press, London'),
+    ('gri_33125013896069', 'Caratteri stranieri', 'Antonio Rodi'),
+    ('haddons-types-and-borders', "Haddon's Types and Borders", 'John Haddon & Co., London'),
+    ('specimenbookcata00inla', 'Specimen Book and Catalog', 'Inland Type Foundry'),
+    ('33018-2', 'A specimen of the Hebrew printing types', 'James Lister, London'),
+    ('nuernberger-rettig-specimen-book', 'Specimen Book of Universal Type Caster Faces', 'Universal Type-Making Machine Co., Chicago'),
+    ('McGillLibrary-rbsc_hints-decorative-printing_colgate9S28P731823-17631', 'Practical hints on decorative printing', 'William Savage'),
 ]
+FIFTH_IA_BOOKS = tuple(b for b, _, _ in TYPE_BOOKS[-9:])
+# Books whose OCR gives no usable face names (the Universal book heads every page "Universal Type-Maker").
+NO_FACE_TITLES = {"nuernberger-rettig-specimen-book"}
 NEW_IA_COLLECTION = {
     **{i: "european" for i in ("bub_gb_6_ZPPRsYGnwC", "bub_gb_DFJFNmN7TToC", "bub_gb_dM_06KiC1SYC", "TO0E061566",
                                "bub_gb_q9XS5uqfmaEC", "b29312942", "bub_gb_0yhZN4ALPQ0C", "bub_gb_NdVBRQVdtRgC",
@@ -1034,6 +1051,9 @@ BOOK_COLLECTION = {
     **{i: "european" for i in ST_BRIDE_BOOKS},
     **MORE_IA_COLLECTION,
     **NEW_IA_COLLECTION,
+    **{i: "european" for i in FIFTH_IA_BOOKS[:5] + FIFTH_IA_BOOKS[6:7]},
+    **{i: "foundries" for i in FIFTH_IA_BOOKS[5:6] + FIFTH_IA_BOOKS[7:8]},
+    FIFTH_IA_BOOKS[8]: "printers",
 }
 # Type specimen books scanned by the Library of Congress (found by searching
 # loc.gov/books, Dec 2026). Books already imported from the Internet Archive are
@@ -1104,6 +1124,10 @@ TYPE_BOOK_DATES = {
     "ATFSectionBPlainDisplayGothics": (1953, "c. 1953"),
     # The Archive record says "188-?".
     "case_wing_Z250_t884": (1885, "1880s"),
+    # Undated broadside. Lister printed Hebrew at St John's Gate, Clerkenwell, in the early 1800s.
+    "33018-2": (1815, "early 19th century"),
+    # Undated; a rough date for the Universal Type-Making Machine Co.'s catalogues. The uploader marked it Public Domain.
+    "nuernberger-rettig-specimen-book": (1915, "c. 1910s"),
 }
 IA_CACHE = ROOT / "importer" / ".cache" / "ia"
 FACE_STOPWORDS = {"AMERICAN", "TYPE", "FOUNDERS", "COMPANY", "POINT", "THE", "AND", "OF", "NO", "BOTH",
@@ -1428,13 +1452,13 @@ def fetch_typography(limit: int) -> Iterator[dict]:
                 continue
             leaf = i if leaf is None else leaf
             text = text_by_leaf.get(leaf, "")
-            if not text and (i < 2 or i >= len(canvases) - 2):
-                continue  # blank covers / endpapers
+            if not text and (i < 2 or i >= len(canvases) - 2) and len(canvases) > 1:
+                continue  # blank covers / endpapers (a one-page broadside is kept)
             if leaf in blank:
                 continue  # unprinted back of a one-sided page
             if is_equipment_page(text):
                 continue  # presses, cabinets and tools for sale: not a type specimen
-            face = typeface_name(text)
+            face = None if identifier in NO_FACE_TITLES else typeface_name(text)
             book = f"{short} ({date_label})" if date_label else short
             thumb, image = iiif_sizes(service)
             yield {
