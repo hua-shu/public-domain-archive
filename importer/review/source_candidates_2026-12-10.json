@@ -1,0 +1,131 @@
+{
+ "harvard_houghton": {
+  "api": "https://api.lib.harvard.edu/v2/items.json?shelfLocator=TypTS&inDRS=true",
+  "manifest": "https://mps.lib.harvard.edu/iiif/3/URN-3:FHCL.HOUGH:{drs}",
+  "images": "ids.lib.harvard.edu (no robots.txt)",
+  "note": "nrs.harvard.edu and viewer.lib.harvard.edu disallow bots; use the mps manifests",
+  "candidates": {
+   "1771|Fregi e majuscole incise e fuse": [
+    "urn-3:FHCL.HOUGH:4214101",
+    "urn-3:FHCL.HOUGH:4214101:VIEW",
+    "urn-3:FHCL.HOUGH:4214102",
+    "urn-3:FHCL.HOUGH:4214102:VIEW",
+    "urn-3:FHCL.HOUGH:4214103",
+    "urn-3:FHCL.HOUGH:4214103:VIEW"
+   ],
+   "1550|Alphabetum graecum regiis trium generum characteribus postremò excusum, No.": [
+    "urn-3:FHCL.HOUGH:10085970",
+    "urn-3:FHCL.HOUGH:9889012"
+   ],
+   "1764|specimen of printing types, by W. Caslon and Son, letter founders, in Londo": [
+    "urn-3:FHCL.HOUGH:4214097",
+    "urn-3:FHCL.HOUGH:4214098"
+   ],
+   "1742|Caractéres de l'imprimerie": [
+    "urn-3:FHCL.HOUGH:4214099",
+    "urn-3:FHCL.HOUGH:4214100"
+   ],
+   "1905|Designing of this face of type ": [
+    "urn-3:FHCL.HOUGH:4846228"
+   ],
+   "1883|Album-spécimens des caractères en bois de E. Ploquin": [
+    "urn-3:FHCL.HOUGH:38475935"
+   ],
+   "1592|Kāfiyah ": [
+    "urn-3:FHCL.HOUGH:2913255"
+   ],
+   "1529]|[Type-specimen sheet of alphabets, minuscule & majuscule, Recto": [
+    "urn-3:FHCL.HOUGH:4737692"
+   ],
+   "1529|[Type-specimen sheet of alphabets, minuscule & majuscule, Recto": [
+    "urn-3:FHCL.HOUGH:4737692:VIEW"
+   ],
+   "1529|[Type-specimen sheet of alphabets, minuscule & majuscule, Verso": [
+    "urn-3:FHCL.HOUGH:4737693:VIEW"
+   ],
+   "1799|Schriftproben aus der neuen Buchdruckerei der Gebrüder Gädicke": [
+    "urn-3:FHCL.HOUGH:37622303"
+   ],
+   "[ca. 1771-|Miscellanea Bodoniana": [
+    "urn-3:FHCL.HOUGH:11213551",
+    "urn-3:FHCL.HOUGH:11213552",
+    "urn-3:FHCL.HOUGH:11213553",
+    "urn-3:FHCL.HOUGH:11213554"
+   ],
+   "1927|Estimating for printers ": [
+    "urn-3:FHCL.HOUGH:17706583"
+   ],
+   "1885|[Specimens of wood type.]": [
+    "urn-3:FHCL.HOUGH:11306304"
+   ],
+   "1655|Depositio Cornuti, das ist: Lust= oder Freüden=Spiel, welches bey Annehmung": [
+    "urn-3:FHCL.HOUGH:39608853"
+   ],
+   "1885|[Book of type-specimens.], Front cover": [
+    "urn-3:FHCL.HOUGH:3450989:VIEW"
+   ],
+   "1851|Specimens of printing types and ornaments, from the New England Type & Ster": [
+    "urn-3:FHCL.HOUGH:27850047"
+   ],
+   "1529]|[Type-specimen sheet of alphabets, minuscule & majuscule, Verso": [
+    "urn-3:FHCL.HOUGH:4737693"
+   ],
+   "1872|Specimens of Vanderburgh, Wells & co's wood type, borders, rules, &c.": [
+    "urn-3:FHCL.HOUGH:11306303"
+   ],
+   "1790|Epreuves des caracteres d'usage ordinaire dans l'imprimerie ": [
+    "urn-3:FHCL.HOUGH:37622595"
+   ],
+   "1878|Specimen da Fundição Typographica Portuense, 1878": [
+    "urn-3:FHCL.HOUGH:34850842"
+   ],
+   "1773|Specimen typorum Latinorum quorum copia extat in Gottingae typographeo I. C": [
+    "urn-3:FHCL.HOUGH:37622594"
+   ],
+   "1759|Specimen characterum latinorum existentium in Caesarea ac Regio- Aulica typ": [
+    "urn-3:FHCL.HOUGH:37622312"
+   ],
+   "1788|Manuale tipografico di Giambatista Bodoni 1788, Saluzzo mia amata patria": [
+    "urn-3:FHCL.HOUGH:12932820:VIEW"
+   ]
+  }
+ },
+ "wellcome": {
+  "api": "https://api.wellcomecollection.org/catalogue/v2/works?query=...&items.locations.locationType=iiif-presentation",
+  "license": "pdm",
+  "new": {
+   "jgbqykxe": "Wilson 1783",
+   "fs7bk7f6": "Stewart & Hutchison, Glasgow 1833",
+   "safjhvsj": "De Vinne Press black letter 1887",
+   "jecv3wp9": "Snellen test-types 1862 (eye charts; optional)",
+   "bxdr8rbt": "Collection of facsimiles of types 1840",
+   "zkruebta": "Propaganda Fide Alphabetum Graecum 1771",
+   "p9ydtkvx": "Alphabetum Hebraicum 1771",
+   "pdjtszeg": "Alphabetum Armenum 1784",
+   "cwrqbp65": "Alphabetum Aethiopicum 1631",
+   "axzxz2ua": "Alphabetum veterum Etruscorum 1771"
+  },
+  "already_live": "Fry 1785, Figgins 1834, Enschede 1768, Fournier Manuel, Vatican Indice 1628"
+ },
+ "internet_archive_leftovers": {
+  "new": {
+   "bim_eighteenth-century_a-specimen-of-some-of-th_hay-w-william_1780": "W. Hay, Edinburgh 1780 (microfilm)",
+   "bim_eighteenth-century_a-specimen-of-some-of-th_alexander-wilson-and-son_1772": "Wilson 1772 (microfilm)",
+   "McGillLibrary-rbsc_typographic-speciman-william-caxton_elfColgate6J646T551826-20498": "J. Johnson, Caxton memorial specimen 1826",
+   "gri_33125013896069": "Rodi, Caratteri stranieri 1836",
+   "haddons-types-and-borders": "Haddon 1902",
+   "specimenbookcata00inla": "Inland Type Foundry 1907",
+   "gri_33125009575107": "Goudy Italian Old Style 1924",
+   "33018-2": "James Lister Hebrew types",
+   "cihm_80801": "Toronto Type Foundry brass type",
+   "nuernberger-rettig-specimen-book": "Universal Type-Making Machine (date to check)",
+   "dli.bengal.10689.13643": "Specimen of book and newspaper types, 1838 (India)",
+   "tdl.31401-a-specimen-of-printing-types": "Tamil specimen (date to check)",
+   "McGillLibrary-rbsc_hints-decorative-printing_colgate9S28P731823-17631": "Savage, Practical hints on decorative printing 1822"
+  }
+ },
+ "rijksmuseum": {
+  "api": "https://data.rijksmuseum.nl/search/collection?title=letterproef",
+  "note": "5 objects; CC0"
+ }
+}
